@@ -8,12 +8,12 @@ router.get(
   "/",
   authenticate,
   authorize("ADMIN", "HR"),
-  async (req, res) => {
+  async (_req, res) => {
     const users = await prisma.user.findMany({
       select: { id: true, name: true, email: true, role: true, isActive: true, createdAt: true },
       orderBy: { createdAt: "desc" },
     });
-    return res.json({ users });
+    res.json({ users });
   }
 );
 

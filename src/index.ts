@@ -1,7 +1,7 @@
 import app from "./app.js";
 import config from "./config/index.js";
 
-app.get("/", async (req, res) => {
+app.get("/", async (_req, res) => {
   res.send("Server is running");
 });
 
