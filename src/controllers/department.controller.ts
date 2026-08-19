@@ -3,7 +3,8 @@ import prisma from "../config/prisma.js";
 
 export const createDepartment = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { name, description } = req.body;
+const { name, description, status } = req.body;
+
 
     if (!name) {
       res.status(400).json({
@@ -25,9 +26,13 @@ export const createDepartment = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    const department = await prisma.department.create({
-      data: { name, description },
-    });
+ const department = await prisma.department.create({
+  data: {
+    name,
+    description: description || null,
+    status: status === "ACTIVE",
+  },
+});
 
     res.status(201).json({
       success: true,
@@ -89,39 +94,61 @@ export const getDepartmentById = async (req: Request, res: Response): Promise<vo
     });
   }
 };
-
-export const updateDepartment = async (req: Request, res: Response): Promise<void> => {
+export const updateDepartment = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
     const id = req.params.id as string;
     const { name, description, status } = req.body;
 
-    const department = await prisma.department.update({
-      where: { id },
-      data: { name, description, status },
-    });
+    console.log("UPDATE ID:", id);
+    console.log("UPDATE BODY:", req.body);
 
-    if (!department) {
-      res.status(404).json({
+    if (!id) {
+      res.status(400).json({
         success: false,
-        message: "department not found",
+        message: "Department ID is required",
       });
       return;
     }
 
+    if (!name?.trim()) {
+      res.status(400).json({
+        success: false,
+        message: "Department name is required",
+      });
+      return;
+    }
+
+    const department = await prisma.department.update({
+      where: {
+        id: id,
+      },
+      data: {
+        name: name.trim(),
+        description: description?.trim() || null,
+
+        // Convert frontend string to database boolean
+        status: status === "ACTIVE",
+      },
+    });
+
     res.status(200).json({
       success: true,
-      message: "department updated successfully",
+      message: "Department updated successfully",
       department,
     });
   } catch (error) {
-    console.error("Update department error", error);
+    console.error("❌ UPDATE DEPARTMENT ERROR:", error);
+
     res.status(500).json({
       success: false,
-      message: "internal server error",
+      message: "Failed to update department",
+      error: error instanceof Error ? error.message : String(error),
     });
   }
 };
-
 export const deleteDepartment = async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
@@ -136,6 +163,47 @@ export const deleteDepartment = async (req: Request, res: Response): Promise<voi
     });
   } catch (error) {
     console.error("Delete department error", error);
+    res.status(500).json({
+      success: false,
+      message: "internal server error",
+    });
+  }
+};
+
+export const getDepartmentEmployees = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = req.params.id as string;
+
+    const department = await prisma.department.findUnique({
+      where: { id },
+    });
+
+    if (!department) {
+      res.status(404).json({
+        success: false,
+        message: "department not found",
+      });
+      return;
+    }
+
+    const employees = await prisma.user.findMany({
+      where: { departmentId: id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      employees,
+    });
+  } catch (error) {
+    console.error("Get department employees error", error);
     res.status(500).json({
       success: false,
       message: "internal server error",

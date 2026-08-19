@@ -6,6 +6,7 @@ import {
   getDepartmentById,
   updateDepartment,
   deleteDepartment,
+  getDepartmentEmployees,
 } from "../controllers/department.controller.js";
 
 const router = Router();
@@ -13,6 +14,7 @@ const router = Router();
 router.post("/", createDepartment);
 router.get("/", getDepartments);
 router.get("/get-department/:id", getDepartmentById);
+router.get("/:id/employees", getDepartmentEmployees);
 router.put("/:id", updateDepartment);
 router.delete("/:id", deleteDepartment);
 

@@ -17,18 +17,22 @@ datasource db {
 }
 
 model User {
-  id       Int    @id @default(autoincrement())
-  name     String
-  email    String @unique
-  password String
-  role     Role   @default(EMPLOYEE)
+  id           Int         @id @default(autoincrement())
+  name         String
+  email        String      @unique
+  password     String
+  role         Role        @default(EMPLOYEE)
+
+  departmentId String?
+  department   Department? @relation(
+    fields: [departmentId],
+    references: [id]
+  )
 
   isActive Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  //employee  Employee?
 }
 
 enum Role {
@@ -43,6 +47,8 @@ model Department {
   name        String  @unique
   description String?
   status      Boolean @default(true)
+
+  users User[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
