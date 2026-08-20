@@ -3,10 +3,11 @@ import {
 } from "express";
 
 import {
-  register,
-  login,
+  // register,
+  // login,
   getMe,
   getUsers,
+  login,
 } from "../controllers/auth.controller.js";
 
 import {
@@ -18,22 +19,24 @@ const router = Router();
 /*
 POST /api/auth/register
 */
-router.post(
-  "/register",
-  register
-);
+// router.post(
+//   "/register",
+//   register
+// );
 
-/*
-POST /api/auth/login
-*/
-router.post(
-  "/login",
-  login
-);
+// /*
+// POST /api/auth/login
+// */
+// router.post(
+//   "/login",
+//   login
+// );
 
 /*
 GET /api/auth/me
 */
+
+router.post("/login",login);
 router.get(
   "/me",
   authenticate,

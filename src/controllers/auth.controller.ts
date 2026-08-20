@@ -79,340 +79,449 @@ const toPublicUser = (user: {
    REGISTER
 ========================================================= */
 
-export const register = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+// export const register = async (
+//   req: Request,
+//   res: Response
+// ): Promise<void> => {
 
-  try {
+//   try {
 
-    const {
-      name,
-      email,
-      password,
-      role,
-    } = req.body || {};
-
-    /* ---------------------------------------------
-       REQUIRED FIELDS
-    --------------------------------------------- */
-
-    if (!name || !email || !password || !role) {
+//     const {
+//       name,
+//       email,
+//       password,
+//       role,
+//     } = req.body || {};
+
+//     /* ---------------------------------------------
+//        REQUIRED FIELDS
+//     --------------------------------------------- */
+
+//     if (!name || !email || !password || !role) {
 
-      res.status(400).json({
-        success: false,
-        message:
-          "name, email, password and role are required",
-      });
-
-      return;
-    }
+//       res.status(400).json({
+//         success: false,
+//         message:
+//           "name, email, password and role are required",
+//       });
+
+//       return;
+//     }
 
-    /* ---------------------------------------------
-       VALID ROLE
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        VALID ROLE
+//     --------------------------------------------- */
 
-    const allowedRoles = [
-      "HR",
-      "MANAGER",
-      "EMPLOYEE",
-    ];
+//     const allowedRoles = [
+//       "HR",
+//       "MANAGER",
+//       "EMPLOYEE",
+//     ];
 
-    if (!allowedRoles.includes(role)) {
+//     if (!allowedRoles.includes(role)) {
 
-      res.status(400).json({
-        success: false,
-        message:
-          "Invalid role. Choose HR, MANAGER or EMPLOYEE",
-      });
+//       res.status(400).json({
+//         success: false,
+//         message:
+//           "Invalid role. Choose HR, MANAGER or EMPLOYEE",
+//       });
 
-      return;
-    }
+//       return;
+//     }
 
-    /* ---------------------------------------------
-       NAME VALIDATION
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        NAME VALIDATION
+//     --------------------------------------------- */
 
-    const trimmedName = String(name).trim();
+//     const trimmedName = String(name).trim();
 
-    if (trimmedName.length < 2) {
+//     if (trimmedName.length < 2) {
 
-      res.status(400).json({
-        success: false,
-        message:
-          "Name must be at least 2 characters",
-      });
+//       res.status(400).json({
+//         success: false,
+//         message:
+//           "Name must be at least 2 characters",
+//       });
 
-      return;
-    }
+//       return;
+//     }
 
-    /* ---------------------------------------------
-       EMAIL
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        EMAIL
+//     --------------------------------------------- */
 
-    const normalizedEmail = String(email)
-      .trim()
-      .toLowerCase();
+//     const normalizedEmail = String(email)
+//       .trim()
+//       .toLowerCase();
 
-    /* ---------------------------------------------
-       PASSWORD
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        PASSWORD
+//     --------------------------------------------- */
 
-    const plainPassword = String(password);
+//     const plainPassword = String(password);
 
-    if (plainPassword.length < 8) {
+//     if (plainPassword.length < 8) {
 
-      res.status(400).json({
-        success: false,
-        message:
-          "Password must be at least 8 characters long",
-      });
+//       res.status(400).json({
+//         success: false,
+//         message:
+//           "Password must be at least 8 characters long",
+//       });
 
-      return;
-    }
+//       return;
+//     }
 
-    /* ---------------------------------------------
-       CHECK EMAIL
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        CHECK EMAIL
+//     --------------------------------------------- */
 
-    const existingUser =
-      await prisma.user.findUnique({
-        where: {
-          email: normalizedEmail,
-        },
-      });
+//     const existingUser =
+//       await prisma.user.findUnique({
+//         where: {
+//           email: normalizedEmail,
+//         },
+//       });
 
-    if (existingUser) {
+//     if (existingUser) {
 
-      res.status(409).json({
-        success: false,
-        message:
-          "Email is already registered",
-      });
+//       res.status(409).json({
+//         success: false,
+//         message:
+//           "Email is already registered",
+//       });
 
-      return;
-    }
+//       return;
+//     }
 
-    /* ---------------------------------------------
-       HASH PASSWORD
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        HASH PASSWORD
+//     --------------------------------------------- */
 
-    const hashedPassword =
-      await bcrypt.hash(
-        plainPassword,
-        10
-      );
+//     const hashedPassword =
+//       await bcrypt.hash(
+//         plainPassword,
+//         10
+//       );
 
-    /* ---------------------------------------------
-       CREATE USER
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        CREATE USER
+//     --------------------------------------------- */
 
-    const user =
-      await prisma.user.create({
+//     const user =
+//       await prisma.user.create({
 
-        data: {
-          name: trimmedName,
+//         data: {
+//           name: trimmedName,
 
-          email: normalizedEmail,
+//           email: normalizedEmail,
 
-          password: hashedPassword,
+//           password: hashedPassword,
 
-          role: role,
-        },
+//           role: role,
+//         },
 
-      });
+//       });
 
-    /* ---------------------------------------------
-       JWT
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        JWT
+//     --------------------------------------------- */
 
-    const token = signToken(user);
+//     const token = signToken(user);
 
-    /* ---------------------------------------------
-       RESPONSE
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        RESPONSE
+//     --------------------------------------------- */
 
-    res.status(201).json({
+//     res.status(201).json({
 
-      success: true,
+//       success: true,
 
-      message:
-        "Registration successful",
+//       message:
+//         "Registration successful",
 
-      user:
-        toPublicUser(user),
+//       user:
+//         toPublicUser(user),
 
-      token,
+//       token,
 
-    });
+//     });
 
-  } catch (error) {
+//   } catch (error) {
 
-    console.error(
-      "REGISTER ERROR:",
-      error
-    );
+//     console.error(
+//       "REGISTER ERROR:",
+//       error
+//     );
 
-    res.status(500).json({
+//     res.status(500).json({
 
-      success: false,
+//       success: false,
 
-      message:
-        "Internal server error",
+//       message:
+//         "Internal server error",
 
-    });
+//     });
 
-  }
-};
+//   }
+// };
 
-/* =========================================================
-   LOGIN
-========================================================= */
+// /* =========================================================
+//    LOGIN
+// ========================================================= */
 
-export const login = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+// export const login = async (
+//   req: Request,
+//   res: Response
+// ): Promise<void> => {
 
-  try {
+//   try {
 
-    const {
-      email,
-      password,
-    } = req.body || {};
+//     const {
+//       email,
+//       password,
+//     } = req.body || {};
 
-    /* ---------------------------------------------
-       REQUIRED
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        REQUIRED
+//     --------------------------------------------- */
 
-    if (!email || !password) {
+//     if (!email || !password) {
 
-      res.status(400).json({
-        success: false,
-        message:
-          "email and password are required",
-      });
+//       res.status(400).json({
+//         success: false,
+//         message:
+//           "email and password are required",
+//       });
 
-      return;
-    }
+//       return;
+//     }
 
-    /* ---------------------------------------------
-       NORMALIZE EMAIL
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        NORMALIZE EMAIL
+//     --------------------------------------------- */
 
-    const normalizedEmail =
-      String(email)
-        .trim()
-        .toLowerCase();
+//     const normalizedEmail =
+//       String(email)
+//         .trim()
+//         .toLowerCase();
 
-    /* ---------------------------------------------
-       FIND USER
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        FIND USER
+//     --------------------------------------------- */
 
-    const user =
-      await prisma.user.findUnique({
+//     const user =
+//       await prisma.user.findUnique({
 
-        where: {
-          email: normalizedEmail,
-        },
+//         where: {
+//           email: normalizedEmail,
+//         },
 
-      });
+//       });
 
-    if (!user) {
+//     if (!user) {
 
-      res.status(401).json({
-        success: false,
-        message:
-          "Invalid email or password",
-      });
+//       res.status(401).json({
+//         success: false,
+//         message:
+//           "Invalid email or password",
+//       });
 
-      return;
-    }
+//       return;
+//     }
 
-    /* ---------------------------------------------
-       PASSWORD
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        PASSWORD
+//     --------------------------------------------- */
 
-    const passwordMatch =
-      await bcrypt.compare(
-        String(password),
-        user.password
-      );
+//     const passwordMatch =
+//       await bcrypt.compare(
+//         String(password),
+//         user.password
+//       );
 
-    if (!passwordMatch) {
+//     if (!passwordMatch) {
 
-      res.status(401).json({
-        success: false,
-        message:
-          "Invalid email or password",
-      });
+//       res.status(401).json({
+//         success: false,
+//         message:
+//           "Invalid email or password",
+//       });
 
-      return;
-    }
+//       return;
+//     }
 
-    /* ---------------------------------------------
-       ACTIVE
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        ACTIVE
+//     --------------------------------------------- */
 
-    if (!user.isActive) {
+//     if (!user.isActive) {
 
-      res.status(403).json({
-        success: false,
-        message:
-          "Account is deactivated",
-      });
+//       res.status(403).json({
+//         success: false,
+//         message:
+//           "Account is deactivated",
+//       });
 
-      return;
-    }
+//       return;
+//     }
 
-    /* ---------------------------------------------
-       TOKEN
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        TOKEN
+//     --------------------------------------------- */
 
-    const token =
-      signToken(user);
+//     const token =
+//       signToken(user);
 
-    /* ---------------------------------------------
-       RESPONSE
-    --------------------------------------------- */
+//     /* ---------------------------------------------
+//        RESPONSE
+//     --------------------------------------------- */
 
-    res.status(200).json({
+//     res.status(200).json({
 
-      success: true,
+//       success: true,
 
-      message:
-        "Login successful",
+//       message:
+//         "Login successful",
 
-      user:
-        toPublicUser(user),
+//       user:
+//         toPublicUser(user),
 
-      token,
+//       token,
 
-    });
+//     });
 
-  } catch (error) {
+//   } catch (error) {
 
-    console.error(
-      "LOGIN ERROR:",
-      error
-    );
+//     console.error(
+//       "LOGIN ERROR:",
+//       error
+//     );
 
-    res.status(500).json({
+//     res.status(500).json({
 
-      success: false,
+//       success: false,
 
-      message:
-        "Internal server error",
+//       message:
+//         "Internal server error",
 
-    });
+//     });
 
-  }
-};
+//   }
+// };
 
 /* =========================================================
    GET ME
 ========================================================= */
+export const login = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  try {
+    const { email, password } = req.body;
 
+    // =========================
+    // Validation
+    // =========================
+    if (!email || !password) {
+      res.status(400).json({
+        success: false,
+        message: "Email and password are required",
+      });
+      return;
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // =========================
+    // Find User
+    // =========================
+    const user = await prisma.user.findUnique({
+      where: {
+        email: normalizedEmail,
+      },
+    });
+
+    if (!user) {
+      res.status(401).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+      return;
+    }
+
+    // =========================
+    // Check Account Status
+    // =========================
+    if (!user.status) {
+      res.status(403).json({
+        success: false,
+        message: "Your account is inactive",
+      });
+      return;
+    }
+
+    // =========================
+    // Check Password
+    // =========================
+    const passwordMatch = await bcrypt.compare(
+      password,
+      user.password
+    );
+
+    if (!passwordMatch) {
+      res.status(401).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+      return;
+    }
+
+    // =========================
+    // Validate Role
+    // =========================
+    if (user.role !== "ADMIN" && user.role !== "EMPLOYEE") {
+      res.status(403).json({
+        success: false,
+        message: "Invalid user role",
+      });
+      return;
+    }
+
+    // =========================
+    // Generate JWT
+    // =========================
+    const token = generateToken(
+      user.id,
+      user.role
+    );
+
+    // =========================
+    // Login Response
+    // =========================
+    res.status(200).json({
+      success: true,
+      message: "Login successful",
+
+      token,
+
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        profileCompleted: user.profileCompleted,
+      },
+    });
+
+  } catch (error) {
+    console.error("Login error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Login failed",
+    });
+  }
+};
 export const getMe = async (
   req: Request,
   res: Response

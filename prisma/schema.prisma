@@ -1,15 +1,10 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider               = "prisma-client"
   output                 = "../src/generated/prisma"
-  runtime                = "nodejs"
-  moduleFormat           = "esm"
   generatedFileExtension = "ts"
   importFileExtension    = "ts"
+  moduleFormat           = "esm"
+  runtime                = "nodejs"
 }
 
 datasource db {
@@ -17,39 +12,37 @@ datasource db {
 }
 
 model User {
-  id           Int         @id @default(autoincrement())
-  name         String
-  email        String      @unique
-  password     String
-  role         Role        @default(EMPLOYEE)
+  id               String      @id @default(uuid())
+  loginId          String      @unique
+  email            String      @unique
+  password         String
+  role             Role        @default(EMPLOYEE)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  name             String
+  departmentId     String?
+  profileCompleted Boolean     @default(false)
+  status           Status      @default(active)
+  department       Department? @relation(fields: [departmentId], references: [id])
+}
 
-  departmentId String?
-  department   Department? @relation(
-    fields: [departmentId],
-    references: [id]
-  )
-
-  isActive Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model Department {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  status      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
 }
 
 enum Role {
   ADMIN
   HR
-  MANAGER
   EMPLOYEE
 }
 
-model Department {
-  id          String  @id @default(uuid())
-  name        String  @unique
-  description String?
-  status      Boolean @default(true)
-
-  users User[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+enum Status {
+  active
+  inactive
 }
