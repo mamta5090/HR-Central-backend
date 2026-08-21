@@ -12,28 +12,61 @@ datasource db {
 }
 
 model User {
-  id               String      @id @default(uuid())
-  loginId          String      @unique
-  email            String      @unique
-  password         String
-  role             Role        @default(EMPLOYEE)
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
-  name             String
-  departmentId     String?
-  profileCompleted Boolean     @default(false)
-  status           Status      @default(active)
-  department       Department? @relation(fields: [departmentId], references: [id])
+  id String @id @default(cuid())
+
+  name  String
+  email String @unique
+
+  loginId String @unique
+
+  password String
+
+  role  Role    @default(EMPLOYEE)
+  phone String?
+
+  departmentId  String?
+  designationId String?
+
+  joiningDate    DateTime?
+  location       String?
+  employmentType String?
+
+  passwordSet      Boolean @default(false)
+  profileCompleted Boolean @default(false)
+  status           Boolean @default(true)
+
+  department Department? @relation(fields: [departmentId], references: [id])
+
+  designation Designation? @relation(fields: [designationId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Department {
-  id          String   @id @default(uuid())
-  name        String   @unique
+   id          String   @id @default(cuid())
+    name          String   @unique
   description String?
-  status      Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  users       User[]
+
+  users        User[]
+  designations Designation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Designation {
+  id           String  @id @default(cuid())
+  name         String
+  description  String?
+  departmentId String?
+
+  department Department? @relation(fields: [departmentId], references: [id])
+
+  users User[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 enum Role {
@@ -42,7 +75,4 @@ enum Role {
   EMPLOYEE
 }
 
-enum Status {
-  active
-  inactive
-}
+

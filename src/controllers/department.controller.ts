@@ -1,49 +1,58 @@
 import type { Request, Response } from "express";
 import prisma from "../config/prisma.js";
 
-export const createDepartment = async (req: Request, res: Response): Promise<void> => {
+export const createDepartment = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-const { name, description, status } = req.body;
+    const { name, description } = req.body;
 
-
-    if (!name) {
+    // Validation
+    if (!name || !name.trim()) {
       res.status(400).json({
         success: false,
-        message: "department name is required",
+        message: "Department name is required",
       });
       return;
     }
 
+    const departmentName = name.trim();
+
+    // Check duplicate department
     const existingDepartment = await prisma.department.findUnique({
-      where: { name },
+      where: {
+        name: departmentName,
+      },
     });
 
     if (existingDepartment) {
       res.status(409).json({
         success: false,
-        message: "department already exists",
+        message: "Department already exists",
       });
       return;
     }
 
- const department = await prisma.department.create({
-  data: {
-    name,
-    description: description || null,
-    status: status === "ACTIVE",
-  },
-});
+    // Create department
+    const department = await prisma.department.create({
+      data: {
+        name: departmentName,
+        description: description?.trim() || null,
+      },
+    });
 
     res.status(201).json({
       success: true,
-      message: "department created successfully",
+      message: "Department created successfully",
       data: department,
     });
   } catch (error) {
-    console.error(error);
+    console.error("Create department error:", error);
+
     res.status(500).json({
       success: false,
-      message: "internal server error",
+      message: "Internal server error",
     });
   }
 };

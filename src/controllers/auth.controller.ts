@@ -12,6 +12,7 @@ import jwt, {
 import prisma from "../config/prisma.js";
 
 import config from "../config/index.js";
+import { generateToken } from "../utils/jwt.js";
 
 /* =========================================================
    PUBLIC USER FIELDS
