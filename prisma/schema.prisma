@@ -41,6 +41,10 @@ model User {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  loginIdCode      String?
+  loginIdExpiresAt DateTime?
+  loginIdVerified  Boolean @default(false)
 }
 
 model Department {

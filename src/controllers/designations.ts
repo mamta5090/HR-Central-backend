@@ -60,12 +60,19 @@ export const getDesignations = async (
   res: Response
 ): Promise<void> => {
   try {
-    const designations =
-      await prisma.designation.findMany({
-        orderBy: {
-          createdAt: "desc",
+    const designations = await prisma.designation.findMany({
+      orderBy: {
+        createdAt: "desc",
+      },
+      include: {
+        department: {
+          select: {
+            id: true,
+            name: true,
+          },
         },
-      });
+      },
+    });
 
     res.status(200).json({
       success: true,

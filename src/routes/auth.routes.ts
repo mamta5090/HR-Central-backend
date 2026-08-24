@@ -3,6 +3,7 @@ import {
 } from "express";
 
 import {
+  forgetPassword,
   // register,
   // login,
   getMe,
@@ -44,5 +45,6 @@ router.get(
 );
 
 router.get("/users",authenticate,getUsers);
+router.post("/forget-password",forgetPassword)
 
 export default router;

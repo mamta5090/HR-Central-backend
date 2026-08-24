@@ -1,46 +1,63 @@
-import type { Request, Response } from "express";
-import bcrypt from "bcryptjs";
+import type {
+  Request,
+  Response,
+} from "express";
+
 import prisma from "../config/prisma.js";
-import { generateEmployeeLoginId } from "../utils/generateLoginId.js";
+
+import {
+  generateEmployeeLoginId,
+} from "../utils/generateLoginId.js";
+
+import {
+  sendEmployeeLoginIdEmail,
+} from "../services/email.service.js";
+
+/* =========================================================
+   CREATE EMPLOYEE
+========================================================= */
 
 export const createEmployee = async (
   req: Request,
   res: Response
 ): Promise<void> => {
   try {
-  const {
-  name,
-  email,
-  phone,
-  departmentId,
-  designationId,
-  joiningDate,
-  location,
-  employmentType,
-} = req.body;
+    const {
+      name,
+      email,
+      phone,
+      departmentId,
+      designationId,
+      joiningDate,
+      location,
+      employmentType,
+    } = req.body;
 
-console.log("CREATE EMPLOYEE BODY:", req.body);
+    console.log(
+      "CREATE EMPLOYEE BODY:",
+      req.body
+    );
 
-    // -----------------------------
-    // Validation
-    // -----------------------------
+    /* =====================================================
+       VALIDATION
+    ===================================================== */
 
     if (!name || !email) {
       res.status(400).json({
         success: false,
-        message: "Name and email are required",
+        message:
+          "Name and email are required",
       });
 
       return;
     }
 
-    const normalizedEmail = email
-      .trim()
-      .toLowerCase();
+    const normalizedEmail =
+      email.trim().toLowerCase();
 
-    // -----------------------------
-    // Check email
-    // -----------------------------
+    /* =====================================================
+       CHECK EMAIL
+    ===================================================== */
 
     const existingUser =
       await prisma.user.findUnique({
@@ -52,38 +69,82 @@ console.log("CREATE EMPLOYEE BODY:", req.body);
     if (existingUser) {
       res.status(409).json({
         success: false,
-        message: "Email already exists",
+        message:
+          "Email already exists",
       });
 
       return;
     }
 
-    // -----------------------------
-    // Generate Login ID
-    // -----------------------------
+    /* =====================================================
+       CHECK DEPARTMENT
+    ===================================================== */
+
+    if (departmentId) {
+      const department =
+        await prisma.department.findUnique({
+          where: {
+            id: departmentId,
+          },
+        });
+
+      if (!department) {
+        res.status(404).json({
+          success: false,
+          message:
+            "Department not found",
+        });
+
+        return;
+      }
+    }
+
+    /* =====================================================
+       CHECK DESIGNATION
+    ===================================================== */
+
+    if (designationId) {
+      const designation =
+        await prisma.designation.findUnique({
+          where: {
+            id: designationId,
+          },
+        });
+
+      if (!designation) {
+        res.status(404).json({
+          success: false,
+          message:
+            "Designation not found",
+        });
+
+        return;
+      }
+    }
+
+    /* =====================================================
+       GENERATE LOGIN ID
+    ===================================================== */
 
     const loginId =
       await generateEmployeeLoginId();
 
-    // -----------------------------
-    // Temporary password
-    // -----------------------------
+    console.log(
+      "Generated Login ID:",
+      loginId
+    );
 
-    // Employee will set password
-    // during first login.
+    /* =====================================================
+       CREATE USER
+    ===================================================== */
 
-    const temporaryPassword =
-      "Temp@123";
+    /*
+      We don't generate a temporary password
+      here.
 
-    const hashedPassword =
-      await bcrypt.hash(
-        temporaryPassword,
-        10
-      );
-
-    // -----------------------------
-    // Create User
-    // -----------------------------
+      Employee will set their password
+      during first login.
+    */
 
     const employee =
       await prisma.user.create({
@@ -94,11 +155,20 @@ console.log("CREATE EMPLOYEE BODY:", req.body);
 
           loginId,
 
-          password: hashedPassword,
+          /*
+           * This is only a placeholder.
+           * Employee cannot login successfully
+           * until passwordSet becomes true.
+           *
+           * Better approach is to use a random
+           * unusable hash here.
+           */
+          password: "",
 
           role: "EMPLOYEE",
 
-          phone: phone || null,
+          phone:
+            phone?.trim() || null,
 
           departmentId:
             departmentId || null,
@@ -111,7 +181,7 @@ console.log("CREATE EMPLOYEE BODY:", req.body);
             : null,
 
           location:
-            location || null,
+            location?.trim() || null,
 
           employmentType:
             employmentType || null,
@@ -136,37 +206,67 @@ console.log("CREATE EMPLOYEE BODY:", req.body);
           location: true,
           employmentType: true,
           passwordSet: true,
+          profileCompleted: true,
           status: true,
           createdAt: true,
         },
       });
 
-    // -----------------------------
-    // Response
-    // -----------------------------
+    /* =====================================================
+       SEND LOGIN ID EMAIL
+    ===================================================== */
+
+    let emailSent = true;
+
+    try {
+      await sendEmployeeLoginIdEmail({
+        name: employee.name,
+        email: employee.email,
+        loginId: employee.loginId,
+      });
+
+      console.log(
+        `Login ID email sent to ${employee.email}`
+      );
+    } catch (emailError) {
+      emailSent = false;
+
+      console.error(
+        "Employee created but email failed:",
+        emailError
+      );
+    }
+
+    /* =====================================================
+       RESPONSE
+    ===================================================== */
 
     res.status(201).json({
       success: true,
 
-      message:
-        "Employee created successfully",
+      message: emailSent
+        ? "Employee created and login ID sent successfully"
+        : "Employee created but login ID email could not be sent",
 
       employee,
 
-      // You can remove this later
-      // if you don't want to return
-      // temporary password.
-      temporaryPassword,
+      emailSent,
     });
-  } catch (error) {
-  console.error("❌ Create employee error:", error);
 
-  res.status(500).json({
-    success: false,
-    message: "Failed to create employee",
-    error: error instanceof Error
-      ? error.message
-      : String(error),
-  });
-}
-}
+  } catch (error) {
+    console.error(
+      "❌ Create employee error:",
+      error
+    );
+
+    res.status(500).json({
+      success: false,
+      message:
+        "Failed to create employee",
+      error:
+        error instanceof Error
+          ? error.message
+          : String(error),
+    });
+  }
+};

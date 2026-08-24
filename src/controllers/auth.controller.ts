@@ -612,3 +612,105 @@ export const getUsers = async (
     });
   }
 };
+
+
+export const forgetPassword = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  try {
+    const { email, password } = req.body;
+
+    // =========================
+    // VALIDATION
+    // =========================
+
+    if (!email || !password) {
+      res.status(400).json({
+        success: false,
+        message: "Email and new password are required",
+      });
+      return;
+    }
+
+    if (password.length < 8) {
+      res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters",
+      });
+      return;
+    }
+
+    // =========================
+    // FIND USER
+    // =========================
+
+    const user = await prisma.user.findUnique({
+      where: {
+        email: email.trim().toLowerCase(),
+      },
+    });
+
+    if (!user) {
+      res.status(404).json({
+        success: false,
+        message: "No account found with this email",
+      });
+      return;
+    }
+
+    // =========================
+    // CHECK ROLE
+    // =========================
+
+    if (user.role !== "EMPLOYEE") {
+      res.status(403).json({
+        success: false,
+        message: "Password reset is only available for employees",
+      });
+      return;
+    }
+
+    // =========================
+    // HASH PASSWORD
+    // =========================
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // =========================
+    // UPDATE PASSWORD
+    // =========================
+
+    const updatedUser = await prisma.user.update({
+      where: {
+        id: user.id,
+      },
+      data: {
+        password: hashedPassword,
+        passwordSet: true,
+      },
+    });
+
+    // =========================
+    // RESPONSE
+    // =========================
+
+    res.status(200).json({
+      success: true,
+      message: "Password reset successfully",
+      user: {
+        id: updatedUser.id,
+        email: updatedUser.email,
+        role: updatedUser.role,
+        passwordSet: updatedUser.passwordSet,
+      },
+    });
+  } catch (error) {
+    console.error("Forget password error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Something went wrong while resetting password",
+    });
+  }
+};
