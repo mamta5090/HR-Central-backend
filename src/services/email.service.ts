@@ -12,6 +12,256 @@ if (!apiKey) {
 sgMail.setApiKey(apiKey);
 
 /* =========================================================
+   SEND PASSWORD RESET LINK
+========================================================= */
+
+export const sendPasswordResetEmail = async ({
+  name,
+  email,
+  resetUrl,
+}: {
+  name: string;
+  email: string;
+  resetUrl: string;
+}): Promise<void> => {
+  const fromEmail =
+    process.env.SENDGRID_FROM_EMAIL;
+
+  if (!fromEmail) {
+    throw new Error(
+      "SENDGRID_FROM_EMAIL is not configured"
+    );
+  }
+
+  const fromName =
+    process.env.SENDGRID_FROM_NAME ||
+    "HRM System";
+
+  await sgMail.send({
+    to: email,
+
+    from: {
+      email: fromEmail,
+      name: fromName,
+    },
+
+    subject:
+      "Password Reset - HRM",
+
+    text: `
+Hello ${name},
+
+We have received your request to reset your password.
+
+Click the link below to set a new password:
+
+${resetUrl}
+
+This link will expire in 24 hours.
+
+Regards,
+HRM Team
+`,
+
+    html: `
+      <!DOCTYPE html>
+
+      <html>
+      <body
+        style="
+          margin:0;
+          padding:40px 20px;
+          background:#eef3f7;
+          font-family:Arial,Helvetica,sans-serif;
+        "
+      >
+
+        <table
+          width="100%"
+          cellpadding="0"
+          cellspacing="0"
+        >
+          <tr>
+            <td align="center">
+
+              <table
+                width="600"
+                cellpadding="0"
+                cellspacing="0"
+                style="
+                  max-width:600px;
+                  background:#ffffff;
+                  border-radius:18px;
+                  overflow:hidden;
+                "
+              >
+
+                <!-- HEADER -->
+
+                <tr>
+                  <td
+                    style="
+                      background:#0BA5F5;
+                      padding:35px 30px;
+                      text-align:center;
+                    "
+                  >
+                    <h1
+                      style="
+                        margin:0;
+                        color:#ffffff;
+                        font-size:28px;
+                        font-weight:600;
+                      "
+                    >
+                      Password Reset
+                    </h1>
+                  </td>
+                </tr>
+
+                <!-- CONTENT -->
+
+                <tr>
+                  <td
+                    style="
+                      padding:40px;
+                      color:#374151;
+                    "
+                  >
+
+                    <h3
+                      style="
+                        margin-top:0;
+                        color:#1f2937;
+                      "
+                    >
+                      Dear ${name},
+                    </h3>
+
+                    <p
+                      style="
+                        font-size:14px;
+                        line-height:1.7;
+                      "
+                    >
+                      We have received your request to reset
+                      your password.
+                    </p>
+
+                    <p
+                      style="
+                        font-size:14px;
+                        line-height:1.7;
+                      "
+                    >
+                      Click the button below to set a new
+                      password.
+                    </p>
+
+                    <div
+                      style="
+                        text-align:center;
+                        margin:30px 0;
+                      "
+                    >
+
+                      <a
+                        href="${resetUrl}"
+                        style="
+                          display:inline-block;
+                          background:#0BA5F5;
+                          color:#ffffff;
+                          text-decoration:none;
+                          padding:14px 28px;
+                          border-radius:7px;
+                          font-size:14px;
+                          font-weight:600;
+                        "
+                      >
+                        Reset your password →
+                      </a>
+
+                    </div>
+
+                    <p
+                      style="
+                        font-size:13px;
+                        line-height:1.6;
+                        color:#6b7280;
+                      "
+                    >
+                      Or copy and paste the following link
+                      into your browser:
+                    </p>
+
+                    <p
+                      style="
+                        font-size:12px;
+                        line-height:1.6;
+                        word-break:break-all;
+                      "
+                    >
+                      <a
+                        href="${resetUrl}"
+                        style="color:#0BA5F5;"
+                      >
+                        ${resetUrl}
+                      </a>
+                    </p>
+
+                    <p
+                      style="
+                        font-size:13px;
+                        color:#6b7280;
+                        margin-top:25px;
+                      "
+                    >
+                      This link will expire in 24 hours.
+                    </p>
+
+                    <p
+                      style="
+                        font-size:13px;
+                        color:#4b5563;
+                        margin-top:25px;
+                      "
+                    >
+                      Warm Regards,<br />
+                      HRM Team
+                    </p>
+
+                  </td>
+                </tr>
+
+                <!-- FOOTER -->
+
+                <tr>
+                  <td
+                    style="
+                      background:#0BA5F5;
+                      padding:20px;
+                      text-align:center;
+                      color:#ffffff;
+                      font-size:12px;
+                    "
+                  >
+                    Powered by HRM
+                  </td>
+                </tr>
+
+              </table>
+
+            </td>
+          </tr>
+        </table>
+
+      </body>
+      </html>
+    `,
+  });
+};
+
+/* =========================================================
    SEND EMPLOYEE LOGIN ID
 ========================================================= */
 

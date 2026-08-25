@@ -3,12 +3,14 @@ import {
 } from "express";
 
 import {
-  forgetPassword,
+ // forgetPassword,
   // register,
   // login,
   getMe,
   getUsers,
   login,
+  passwordController,
+ // resetPassword,
 } from "../controllers/auth.controller.js";
 
 import {
@@ -45,6 +47,15 @@ router.get(
 );
 
 router.get("/users",authenticate,getUsers);
-router.post("/forget-password",forgetPassword)
+//router.post("/forget-password", forgetPassword);
+
+
+// router.post(
+//   "/reset-password",
+//   resetPassword
+// );
+
+router.post("/password", passwordController);
+//router.post("/reset-password",resetPassword)
 
 export default router;
