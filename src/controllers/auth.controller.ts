@@ -29,7 +29,7 @@ const PUBLIC_FIELDS = {
   name: true,
   email: true,
   role: true,
-  isActive: true,
+  status: true,
   createdAt: true,
 };
 
@@ -68,7 +68,7 @@ const toPublicUser = (user: {
   name: string;
   email: string;
   role: string;
-  isActive: boolean;
+  status: boolean;
   createdAt: Date;
 }) => {
 
@@ -77,7 +77,7 @@ const toPublicUser = (user: {
     name: user.name,
     email: user.email,
     role: user.role,
-    isActive: user.isActive,
+    status: user.status,
     createdAt: user.createdAt,
   };
 };

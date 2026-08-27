@@ -202,7 +202,7 @@ export const getDepartmentEmployees = async (req: Request, res: Response): Promi
         name: true,
         email: true,
         role: true,
-        isActive: true,
+        status: true,
         createdAt: true,
       },
     });

@@ -115,8 +115,7 @@ export const requestPasswordReset = async (
 
   const frontendUrl =
     process.env.FRONTEND_URL ||
-    //"http://localhost:3000";
-    " https://por-keyboards-somehow-adaptive.trycloudflare.com  ",
+    "http://localhost:3000";
 
 const resetUrl =
   `${process.env.FRONTEND_URL}/reset-password` +

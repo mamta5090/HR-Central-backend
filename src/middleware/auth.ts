@@ -12,14 +12,14 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     }
 
     const token = header.split(" ")[1];
-    const payload = jwt.verify(token, config.jwt.secret) as { id: number; email: string; role: string };
+    const payload = jwt.verify(token, config.jwt.secret) as { userId: string; role: string };
 
     const user = await prisma.user.findUnique({
-      where: { id: payload.id },
-      select: { id: true, name: true, email: true, role: true, isActive: true },
+      where: { id: payload.userId },
+      select: { id: true, name: true, email: true, role: true, status: true },
     });
 
-    if (!user || !user.isActive) {
+    if (!user || !user.status) {
       res.status(401).json({ message: "Invalid or inactive account" });
       return;
     }

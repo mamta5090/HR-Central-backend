@@ -1,14 +1,13 @@
 declare namespace Express {
   interface User {
-    id: number;
+    id: string;
     name: string;
     email: string;
     role: "ADMIN" | "HR" | "MANAGER" | "EMPLOYEE";
-    isActive: boolean;
+    status: boolean;
   }
 
   interface Request {
     user?: User;
   }
 }
-
