@@ -34,13 +34,31 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
 export const authorize = (...roles: string[]) => {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
-      res.status(401).json({ message: "Authentication required" });
+      res.status(401).json({
+        message: "Authentication required",
+      });
       return;
     }
-    if (!roles.includes(req.user.role)) {
-      res.status(403).json({ message: "Insufficient permissions" });
+
+    const userRole = String(req.user.role).toUpperCase();
+
+    const hasPermission = roles.some(
+      (role) => String(role).toUpperCase() === userRole
+    );
+
+    if (!hasPermission) {
+      console.log("❌ Authorization failed:", {
+        userId: req.user.id,
+        userRole: req.user.role,
+        allowedRoles: roles,
+      });
+
+      res.status(403).json({
+        message: "Insufficient permissions",
+      });
       return;
     }
+
     next();
   };
 };

@@ -14,7 +14,7 @@ const router = Router();
 
 router.use(authenticate);
 
-router.post("/requests", authorize("EMPLOYEE"), applyLeaveController);
+router.post("/requests", authorize("EMPLOYEE", "ADMIN"), applyLeaveController);
 router.get("/requests/my", authorize("EMPLOYEE"), getMyLeaveRequestsController);
 router.patch("/requests/:id/cancel", authorize("EMPLOYEE"), cancelLeaveController);
 router.get("/requests", authorize("ADMIN"), getAllLeaveRequestsController);
