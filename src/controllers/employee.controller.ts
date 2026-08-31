@@ -238,6 +238,77 @@ export const createEmployee = async (
     }
 
     /* =====================================================
+       AUTO-INITIALIZE LEAVE BALANCES
+    ===================================================== */
+
+    try {
+      const currentYear = new Date().getFullYear();
+
+      const activePolicies = await prisma.leavePolicy.findMany({
+        where: { isActive: true, year: currentYear },
+        include: {
+          rules: true,
+          assignments: true,
+        },
+      });
+
+      for (const policy of activePolicies) {
+        let appliesToEmployee = false;
+
+        for (const assignment of policy.assignments) {
+          if (assignment.type === "ALL_EMPLOYEES") {
+            appliesToEmployee = true;
+            break;
+          }
+          if (assignment.type === "EMPLOYEE" && assignment.employeeId === employee.id) {
+            appliesToEmployee = true;
+            break;
+          }
+          if (assignment.type === "DEPARTMENT" && assignment.departmentId === employee.departmentId) {
+            appliesToEmployee = true;
+            break;
+          }
+          if (assignment.type === "DESIGNATION" && assignment.designationId === employee.designationId) {
+            appliesToEmployee = true;
+            break;
+          }
+        }
+
+        if (appliesToEmployee) {
+          for (const rule of policy.rules) {
+            const allocation = Number(rule.allocation);
+
+            const existing = await prisma.employeeLeaveBalance.findUnique({
+              where: {
+                employeeId_leaveTypeId_year: {
+                  employeeId: employee.id,
+                  leaveTypeId: rule.leaveTypeId,
+                  year: currentYear,
+                },
+              },
+            });
+
+            if (!existing) {
+              await prisma.employeeLeaveBalance.create({
+                data: {
+                  employeeId: employee.id,
+                  leaveTypeId: rule.leaveTypeId,
+                  year: currentYear,
+                  allocated: allocation,
+                  remaining: allocation,
+                },
+              });
+            }
+          }
+        }
+      }
+
+      console.log(`Leave balances initialized for employee ${employee.name}`);
+    } catch (balanceError) {
+      console.error("Failed to initialize leave balances for new employee:", balanceError);
+    }
+
+    /* =====================================================
        RESPONSE
     ===================================================== */
 

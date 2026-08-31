@@ -468,6 +468,17 @@ export const login = async (
     }
 
     // =========================
+    // Check if password is set
+    // =========================
+    if (!user.password) {
+      res.status(401).json({
+        success: false,
+        message: "Your account does not have a password set. Please use the first-time login flow to set your password.",
+      });
+      return;
+    }
+
+    // =========================
     // Check Password
     // =========================
     const passwordMatch = await bcrypt.compare(
