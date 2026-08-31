@@ -19,8 +19,8 @@ route.use("/employees", employeeRoutes);
 route.use("/designations", designationsRoute);
 route.use("/leave", leaveTypeRoutes);
 route.use("/leave", leaveRequestRoutes);
+route.use("/leave", leaveBalanceRoutes);
 route.use("/leave", leavePolicyRoutes);
 route.use("/leave", policyAssignmentRoutes);
-route.use("/leave", leaveBalanceRoutes);
 
 export default route;
