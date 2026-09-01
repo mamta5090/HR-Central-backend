@@ -101,6 +101,13 @@ enum AccrualType {
   NONE
 }
 
+enum HolidayCategory {
+  NATIONAL
+  FESTIVAL
+  RESTRICTED
+  COMPANY
+}
+
 enum PolicyAssignmentType {
   ALL_EMPLOYEES
   DEPARTMENT
@@ -242,4 +249,19 @@ model LeaveRequest {
   @@index([employeeId])
   @@index([leaveTypeId])
   @@index([status])
+}
+
+model Holiday {
+  id          String         @id @default(cuid())
+  title       String
+  date        DateTime
+  category    HolidayCategory @default(NATIONAL)
+  isMandatory Boolean        @default(true)
+  description String?
+  year        Int
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([year])
+  @@index([date])
 }
