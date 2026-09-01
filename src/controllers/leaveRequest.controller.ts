@@ -12,7 +12,7 @@ import {
 export const applyLeaveController = async (req: Request, res: Response): Promise<void> => {
   try {
     const employeeId = req.user?.id;
-    const { leaveTypeId, fromDate, toDate, fromSession, toSession, contactDetails, reason } = req.body;
+    const { leaveTypeId, fromDate, toDate, fromSession, toSession, contactDetails, reason, ccRecipients, documentUrl } = req.body;
 
     if (!employeeId) {
       res.status(401).json({ success: false, message: "Authentication required" });
@@ -24,8 +24,22 @@ export const applyLeaveController = async (req: Request, res: Response): Promise
       return;
     }
 
+    // Validate CC recipients on the backend
+    let validatedCcRecipients: string[] | undefined;
+    if (ccRecipients && Array.isArray(ccRecipients)) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const validEmails = ccRecipients.filter(
+        (email: unknown): email is string =>
+          typeof email === "string" && emailRegex.test(email)
+      );
+      // Remove duplicates
+      validatedCcRecipients = [...new Set(validEmails)];
+    }
+
     const request = await applyLeave(employeeId, {
       leaveTypeId, fromDate, toDate, fromSession, toSession, contactDetails, reason,
+      ccRecipients: validatedCcRecipients,
+      documentUrl: documentUrl || undefined,
     });
 
     res.status(201).json({ success: true, message: "Leave request submitted successfully", data: request });

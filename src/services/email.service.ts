@@ -262,6 +262,174 @@ HRM Team
 };
 
 /* =========================================================
+   SEND LEAVE REQUEST NOTIFICATION
+========================================================= */
+
+export const sendLeaveRequestEmail = async ({
+  employeeName,
+  employeeEmail,
+  leaveType,
+  fromDate,
+  toDate,
+  totalDays,
+  reason,
+  contactDetails,
+  documentUrl,
+  fromSession,
+  toSession,
+  recipientEmails,
+  ccRecipients,
+}: {
+  employeeName: string;
+  employeeEmail: string;
+  leaveType: string;
+  fromDate: string;
+  toDate: string;
+  totalDays: number;
+  reason: string;
+  contactDetails?: string;
+  documentUrl?: string;
+  fromSession: string;
+  toSession: string;
+  recipientEmails: string[];
+  ccRecipients?: string[];
+}): Promise<void> => {
+  const fromEmail = process.env.SENDGRID_FROM_EMAIL;
+
+  if (!fromEmail) {
+    throw new Error("SENDGRID_FROM_EMAIL is not configured");
+  }
+
+  const fromName = process.env.SENDGRID_FROM_NAME || "HRM System";
+
+  // Sanitize CC list - validate all emails
+  const validCcRecipients = (ccRecipients || []).filter((email) =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  );
+
+  // Remove duplicates and exclude recipient emails from CC
+  const uniqueCc = [...new Set(validCcRecipients)].filter(
+    (email) => !recipientEmails.includes(email)
+  );
+
+  const sgMailData: any = {
+    to: recipientEmails,
+    from: {
+      email: fromEmail,
+      name: fromName,
+    },
+    subject: `Leave Request - ${leaveType} by ${employeeName}`,
+    text: `
+Leave Request Notification
+
+Employee: ${employeeName} (${employeeEmail})
+Leave Type: ${leaveType}
+From: ${fromDate} (${fromSession === "FULL_DAY" ? "Full Day" : fromSession === "FIRST_HALF" ? "First Half" : "Second Half"})
+To: ${toDate} (${toSession === "FULL_DAY" ? "Full Day" : toSession === "FIRST_HALF" ? "First Half" : "Second Half"})
+Total Days: ${totalDays}
+Reason: ${reason}
+${contactDetails ? `Emergency Contact: ${contactDetails}\n` : ""}${documentUrl ? `Supporting Document: ${documentUrl}\n` : ""}
+Please review and take appropriate action.
+
+Regards,
+HRM System
+`,
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <body style="margin:0;padding:40px 20px;background:#eef3f7;font-family:Arial,Helvetica,sans-serif;">
+        <table width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td align="center">
+              <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;">
+
+                <!-- HEADER -->
+                <tr>
+                  <td style="background:#0BA5F5;padding:35px 30px;text-align:center;">
+                    <h1 style="margin:0;color:#ffffff;font-size:28px;font-weight:600;">Leave Request</h1>
+                  </td>
+                </tr>
+
+                <!-- CONTENT -->
+                <tr>
+                  <td style="padding:40px;color:#374151;">
+                    <h3 style="margin-top:0;color:#1f2937;">New Leave Application</h3>
+
+                    <p style="font-size:14px;line-height:1.7;">
+                      <strong>${employeeName}</strong> (${employeeEmail}) has submitted a leave request.
+                    </p>
+
+                    <table width="100%" cellpadding="12" cellspacing="0" style="margin:20px 0;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;">
+                      <tr style="background:#f9fafb;">
+                        <td style="font-size:13px;color:#6b7280;width:140px;border-bottom:1px solid #e5e7eb;"><strong>Leave Type</strong></td>
+                        <td style="font-size:13px;color:#1f2937;border-bottom:1px solid #e5e7eb;">${leaveType}</td>
+                      </tr>
+                      <tr>
+                        <td style="font-size:13px;color:#6b7280;border-bottom:1px solid #e5e7eb;"><strong>From</strong></td>
+                        <td style="font-size:13px;color:#1f2937;border-bottom:1px solid #e5e7eb;">${fromDate} (${fromSession === "FULL_DAY" ? "Full Day" : fromSession === "FIRST_HALF" ? "First Half (Morning)" : "Second Half (Afternoon)"})</td>
+                      </tr>
+                      <tr style="background:#f9fafb;">
+                        <td style="font-size:13px;color:#6b7280;border-bottom:1px solid #e5e7eb;"><strong>To</strong></td>
+                        <td style="font-size:13px;color:#1f2937;border-bottom:1px solid #e5e7eb;">${toDate} (${toSession === "FULL_DAY" ? "Full Day" : toSession === "FIRST_HALF" ? "First Half (Morning)" : "Second Half (Afternoon)"})</td>
+                      </tr>
+                      <tr>
+                        <td style="font-size:13px;color:#6b7280;border-bottom:1px solid #e5e7eb;"><strong>Total Days</strong></td>
+                        <td style="font-size:13px;color:#1f2937;border-bottom:1px solid #e5e7eb;">${totalDays}</td>
+                      </tr>
+                      <tr style="background:#f9fafb;">
+                        <td style="font-size:13px;color:#6b7280;border-bottom:1px solid #e5e7eb;"><strong>Reason</strong></td>
+                        <td style="font-size:13px;color:#1f2937;border-bottom:1px solid #e5e7eb;">${reason}</td>
+                      </tr>
+                      ${contactDetails ? `
+                      <tr>
+                        <td style="font-size:13px;color:#6b7280;"><strong>Emergency Contact</strong></td>
+                        <td style="font-size:13px;color:#1f2937;">${contactDetails}</td>
+                      </tr>
+                      ` : ""}
+                      ${documentUrl ? `
+                      <tr style="background:#f9fafb;">
+                        <td style="font-size:13px;color:#6b7280;border-bottom:1px solid #e5e7eb;"><strong>Supporting Document</strong></td>
+                        <td style="font-size:13px;border-bottom:1px solid #e5e7eb;"><a href="${documentUrl}" style="color:#0BA5F5;text-decoration:none;">View Document</a></td>
+                      </tr>
+                      ` : ""}
+                    </table>
+
+                    <p style="font-size:13px;color:#6b7280;margin-top:25px;">
+                      Please review and take appropriate action on this leave request.
+                    </p>
+
+                    <p style="font-size:13px;color:#4b5563;margin-top:25px;">
+                      Warm Regards,<br />
+                      HRM Team
+                    </p>
+                  </td>
+                </tr>
+
+                <!-- FOOTER -->
+                <tr>
+                  <td style="background:#0BA5F5;padding:20px;text-align:center;color:#ffffff;font-size:12px;">
+                    Powered by HRM
+                  </td>
+                </tr>
+
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `,
+  };
+
+  // Add CC recipients if any valid ones exist
+  if (uniqueCc.length > 0) {
+    sgMailData.cc = uniqueCc;
+  }
+
+  await sgMail.send(sgMailData);
+};
+
+/* =========================================================
    SEND EMPLOYEE LOGIN ID
 ========================================================= */
 

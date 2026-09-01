@@ -1,4 +1,5 @@
 import prisma from "../config/prisma.js";
+import { sendLeaveRequestEmail } from "./email.service.js";
 
 type ApplyLeaveInput = {
   leaveTypeId: string;
@@ -8,6 +9,8 @@ type ApplyLeaveInput = {
   toSession?: string;
   contactDetails?: string;
   reason: string;
+  ccRecipients?: string[];
+  documentUrl?: string;
 };
 
 export const applyLeave = async (employeeId: string, data: ApplyLeaveInput) => {
@@ -103,6 +106,7 @@ export const applyLeave = async (employeeId: string, data: ApplyLeaveInput) => {
       totalDays,
       contactDetails: data.contactDetails,
       reason: data.reason,
+      documentUrl: data.documentUrl,
     },
     include: {
       leaveType: { select: { name: true, code: true } },
@@ -116,6 +120,49 @@ export const applyLeave = async (employeeId: string, data: ApplyLeaveInput) => {
       remaining: Number(balance.remaining) - totalDays,
     },
   });
+
+  // Send leave request notification email with CC recipients
+  try {
+    // Get admin/HR users to notify (recipients)
+    const admins = await prisma.user.findMany({
+      where: { role: { in: ["ADMIN", "HR"] }, status: true },
+      select: { email: true },
+    });
+
+    const recipientEmails = admins.map((a) => a.email);
+
+    if (recipientEmails.length > 0) {
+      // Get employee details for the email
+      const employee = await prisma.user.findUnique({
+        where: { id: employeeId },
+        select: { name: true, email: true },
+      });
+
+      if (employee) {
+        const sessionLabel = (s?: string) =>
+          s === "FIRST_HALF" ? "First Half" : s === "SECOND_HALF" ? "Second Half" : "Full Day";
+
+        await sendLeaveRequestEmail({
+          employeeName: employee.name,
+          employeeEmail: employee.email,
+          leaveType: request.leaveType.name,
+          fromDate: request.fromDate.toISOString().split("T")[0],
+          toDate: request.toDate.toISOString().split("T")[0],
+          totalDays: Number(request.totalDays),
+          reason: request.reason,
+          contactDetails: request.contactDetails || undefined,
+          documentUrl: request.documentUrl || undefined,
+          fromSession: sessionLabel(request.fromSession),
+          toSession: sessionLabel(request.toSession),
+          recipientEmails,
+          ccRecipients: data.ccRecipients,
+        });
+      }
+    }
+  } catch (emailError) {
+    // Don't fail the leave request if email sending fails
+    console.error("Failed to send leave request email:", emailError);
+  }
 
   return request;
 };

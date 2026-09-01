@@ -228,6 +228,7 @@ model LeaveRequest {
   totalDays      Decimal @db.Decimal(10, 2)
   contactDetails String?
   reason         String
+  documentUrl    String?
   status         LeaveRequestStatus @default(PENDING)
   approvedBy     String?
   approvedAt     DateTime?

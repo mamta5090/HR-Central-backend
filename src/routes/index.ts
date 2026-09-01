@@ -9,6 +9,7 @@ import leavePolicyRoutes from "./leavePolicy.routes.js";
 import policyAssignmentRoutes from "./policyAssignment.routes.js";
 import leaveBalanceRoutes from "./leaveBalance.routes.js";
 import leaveRequestRoutes from "./leaveRequest.routes.js";
+import uploadRoutes from "./upload.routes.js";
 
 const route = Router();
 
@@ -22,5 +23,6 @@ route.use("/leave", leaveRequestRoutes);
 route.use("/leave", leaveBalanceRoutes);
 route.use("/leave", leavePolicyRoutes);
 route.use("/leave", policyAssignmentRoutes);
+route.use("/upload", uploadRoutes);
 
 export default route;
