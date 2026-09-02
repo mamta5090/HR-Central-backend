@@ -11,6 +11,7 @@ import leaveBalanceRoutes from "./leaveBalance.routes.js";
 import leaveRequestRoutes from "./leaveRequest.routes.js";
 import holidayRoutes from "./holiday.routes.js";
 import uploadRoutes from "./upload.routes.js";
+import leaveCalendarPdfRoutes from "./leaveCalendarPdf.routes.js";
 
 const route = Router();
 
@@ -26,5 +27,6 @@ route.use("/leave", leavePolicyRoutes);
 route.use("/leave", policyAssignmentRoutes);
 route.use("/holidays", holidayRoutes);
 route.use("/upload", uploadRoutes);
+route.use("/leave-calendar-pdf", leaveCalendarPdfRoutes);
 
 export default route;

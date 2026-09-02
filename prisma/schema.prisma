@@ -41,9 +41,10 @@ model User {
   resetPasswordToken   String?
   resetPasswordExpires DateTime?
 
-  leaveBalances     EmployeeLeaveBalance[]
-  leaveRequests     LeaveRequest[]
-  policyAssignments LeavePolicyAssignment[]
+  leaveBalances       EmployeeLeaveBalance[]
+  leaveRequests       LeaveRequest[]
+  policyAssignments   LeavePolicyAssignment[]
+  leaveCalendarPdfs   LeaveCalendarPdf[]
 }
 
 model Department {
@@ -264,4 +265,22 @@ model Holiday {
 
   @@index([year])
   @@index([date])
+}
+
+model LeaveCalendarPdf {
+  id           String   @id @default(cuid())
+  fileName     String
+  fileUrl      String
+  fileKey      String
+  fileSize     Int
+  mimeType     String
+  year         Int
+  uploadedById String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  uploadedBy User @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([year])
+  @@index([uploadedById])
 }
