@@ -58,21 +58,19 @@ export const uploadLeaveCalendarPdf = async (data: UploadPdfInput) => {
       },
     });
 
-    // Insert extracted holidays
-    const holidayRecords = await Promise.all(
-      extractedHolidays.map((h) =>
-        tx.holiday.create({
-          data: {
-            title: h.name,
-            date: new Date(h.date),
-            category: h.category as any,
-            isMandatory: h.type === "MANDATORY",
-            description: h.description || null,
-            year,
-          },
-        })
-      )
-    );
+    // Insert extracted holidays in a single batch
+    await tx.holiday.createMany({
+      data: extractedHolidays.map((h) => ({
+        title: h.name,
+        date: new Date(h.date),
+        category: h.category as any,
+        isMandatory: h.type === "MANDATORY",
+        description: h.description || null,
+        year,
+      })),
+    });
+
+    const holidayRecords = await tx.holiday.findMany({ where: { year } });
 
     return { pdf: pdfRecord, holidays: holidayRecords };
   });
@@ -148,7 +146,7 @@ export const deleteLeaveCalendarPdf = async (identifier: string) => {
     }
 
     // Delete PDF record
-    await tx.leaveCalendarPdf.delete({ where: { id } });
+    await tx.leaveCalendarPdf.delete({ where: { id: record.id } });
   });
 
   return record;
