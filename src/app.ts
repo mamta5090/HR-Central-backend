@@ -1,4 +1,5 @@
 import express, { type Application } from "express";
+import "./types/express.js";
 import cors from "cors";
 import path from "path";
 import { notFound, errorHandler } from "./middleware/error.js";
