@@ -23,12 +23,6 @@ async function main() {
   const adminPassword = process.env.ADMIN_PASSWORD;
   const adminLoginId = process.env.ADMIN_LOGIN_ID;
 
-  console.log("Admin ENV:", {
-    adminName,
-    adminEmail,
-    adminLoginId,
-  });
-
   if (!adminName || !adminEmail || !adminPassword || !adminLoginId) {
     throw new Error(
       "ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD and ADMIN_LOGIN_ID are required"
@@ -47,7 +41,7 @@ async function main() {
       loginId: adminLoginId,
       password: hashedPassword,
       role: "ADMIN",
-      status: "active",
+      status: true,
       profileCompleted: true,
     },
 
@@ -57,20 +51,12 @@ async function main() {
       loginId: adminLoginId,
       password: hashedPassword,
       role: "ADMIN",
-      status: "active",
+      status: true,
       profileCompleted: true,
     },
   });
 
-  console.log("=================================");
   console.log("ADMIN SEEDED SUCCESSFULLY");
-  console.log("=================================");
-  console.log("ID:", admin.id);
-  console.log("Name:", admin.name);
-  console.log("Email:", admin.email);
-  console.log("Login ID:", admin.loginId);
-  console.log("Role:", admin.role);
-  console.log("=================================");
 }
 
 main()

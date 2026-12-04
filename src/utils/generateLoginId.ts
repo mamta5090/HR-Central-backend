@@ -4,7 +4,9 @@ export const generateEmployeeLoginId =
   async (): Promise<string> => {
     const lastEmployee = await prisma.user.findFirst({
       where: {
-        role: "EMPLOYEE",
+        role: {
+          in: ["EMPLOYEE", "MANAGER"],
+        },
       },
       orderBy: {
         createdAt: "desc",

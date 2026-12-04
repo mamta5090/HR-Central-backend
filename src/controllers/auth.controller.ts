@@ -19,6 +19,7 @@ import {
   resetPasswordWithToken,
 } from "../services/forget-password.js";
 import { sendPasswordResetEmail } from "../services/email.service.js";
+import { Role } from "../generated/prisma/enums.js";
 
 /* =========================================================
    PUBLIC USER FIELDS
@@ -497,7 +498,7 @@ export const login = async (
     // =========================
     // Validate Role
     // =========================
-    if (user.role !== "ADMIN" && user.role !== "EMPLOYEE") {
+    if (!["ADMIN", "HR", "MANAGER", "EMPLOYEE"].includes(user.role)) {
       res.status(403).json({
         success: false,
         message: "Invalid user role",
@@ -526,8 +527,10 @@ export const login = async (
         id: user.id,
         name: user.name,
         email: user.email,
+        loginId: user.loginId,
         role: user.role,
         profileCompleted: user.profileCompleted,
+        passwordSet: user.passwordSet,
       },
     });
 
@@ -601,11 +604,16 @@ export const getUsers = async (
 ): Promise<void> => {
   try {
     const { role } = req.query;
+    const roleValue = typeof role === "string" ? role.toUpperCase() : undefined;
+    if (role !== undefined && (!roleValue || !Object.values(Role).includes(roleValue as Role))) {
+      res.status(400).json({ success: false, message: "Invalid role filter" });
+      return;
+    }
 
     const users = await prisma.user.findMany({
-      where: role
+      where: roleValue
         ? {
-            role: String(role),
+            role: roleValue as Role,
           }
         : undefined,
 

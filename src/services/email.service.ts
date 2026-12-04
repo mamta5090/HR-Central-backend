@@ -1,15 +1,14 @@
 import sgMail from "@sendgrid/mail";
 
-const apiKey =
-  process.env.SENDGRID_API_KEY;
+const configureSendGrid = (): void => {
+  const apiKey = process.env.SENDGRID_API_KEY;
 
-if (!apiKey) {
-  throw new Error(
-    "SENDGRID_API_KEY is not configured"
-  );
-}
+  if (!apiKey) {
+    throw new Error("SENDGRID_API_KEY is not configured");
+  }
 
-sgMail.setApiKey(apiKey);
+  sgMail.setApiKey(apiKey);
+};
 
 /* =========================================================
    SEND PASSWORD RESET LINK
@@ -32,6 +31,8 @@ export const sendPasswordResetEmail = async ({
       "SENDGRID_FROM_EMAIL is not configured"
     );
   }
+
+  configureSendGrid();
 
   const fromName =
     process.env.SENDGRID_FROM_NAME ||
@@ -300,6 +301,8 @@ export const sendLeaveRequestEmail = async ({
     throw new Error("SENDGRID_FROM_EMAIL is not configured");
   }
 
+  configureSendGrid();
+
   const fromName = process.env.SENDGRID_FROM_NAME || "HRM System";
 
   // Sanitize CC list - validate all emails
@@ -450,6 +453,8 @@ export const sendEmployeeLoginIdEmail = async ({
       "SENDGRID_FROM_EMAIL is not configured"
     );
   }
+
+  configureSendGrid();
 
   const fromName =
     process.env.SENDGRID_FROM_NAME ||
