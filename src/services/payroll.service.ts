@@ -134,7 +134,7 @@ const parsePeriod = (year: unknown, month: unknown) => {
 
 const getSettingsDefaults = () => ({
   id: "default",
-  companyName: "JabitSoft",
+  companyName: "HR-Central",
   currencyCode: "INR",
   weeklyOffDays: [0, 6],
   lwpDeductionBasis: "GROSS" as const,

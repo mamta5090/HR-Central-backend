@@ -495,7 +495,7 @@ enum LwpDeductionBasis {
 
 model PayrollSettings {
   id                String            @id @default("default")
-  companyName       String            @default("JabitSoft")
+  companyName       String            @default("HR-Central")
   companyAddress    String?
   taxRegistrationId String?
   currencyCode      String            @default("INR")

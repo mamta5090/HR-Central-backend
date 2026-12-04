@@ -4,7 +4,7 @@ CREATE TYPE "LwpDeductionBasis" AS ENUM ('BASIC', 'GROSS');
 
 CREATE TABLE "PayrollSettings" (
     "id" TEXT NOT NULL DEFAULT 'default',
-    "companyName" TEXT NOT NULL DEFAULT 'JabitSoft',
+    "companyName" TEXT NOT NULL DEFAULT 'HR-Central',
     "companyAddress" TEXT,
     "taxRegistrationId" TEXT,
     "currencyCode" TEXT NOT NULL DEFAULT 'INR',
