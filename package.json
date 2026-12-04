@@ -6,7 +6,7 @@
   "main": "src/index.ts",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc",
+    "build": "prisma generate && tsc",
     "start": "npm run dev",
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
