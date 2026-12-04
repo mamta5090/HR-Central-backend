@@ -5,6 +5,7 @@ import path from "path";
 import prisma from "../config/prisma.js";
 import { deleteFileFromS3, uploadFileToS3 } from "../services/s3.service.js";
 import { sendEmployeeLoginIdEmail } from "../services/email.service.js";
+import { initializeEmployeeLeaveBalances } from "../services/employeeOnboarding.service.js";
 import { generateEmployeeLoginId } from "../utils/generateLoginId.js";
 
 const employeeSelect = {
@@ -33,6 +34,7 @@ const employeeSelect = {
   designation: { select: { id: true, name: true } },
   manager: { select: { id: true, name: true, loginId: true } },
   documents: {
+    where: { onboardingTaskId: null },
     select: {
       id: true,
       name: true,
@@ -105,47 +107,6 @@ const canViewEmployee = async (req: Request, employeeId: string): Promise<boolea
     return Boolean(report);
   }
   return req.user?.id === employeeId;
-};
-
-const initializeLeaveBalances = async (
-  employee: { id: string; departmentId: string | null; designationId: string | null }
-): Promise<void> => {
-  const year = new Date().getFullYear();
-  const policies = await prisma.leavePolicy.findMany({
-    where: { isActive: true, year },
-    include: { rules: true, assignments: true },
-  });
-
-  for (const policy of policies) {
-    const applies = policy.assignments.some((assignment) =>
-      assignment.type === "ALL_EMPLOYEES" ||
-      (assignment.type === "EMPLOYEE" && assignment.employeeId === employee.id) ||
-      (assignment.type === "DEPARTMENT" && assignment.departmentId === employee.departmentId) ||
-      (assignment.type === "DESIGNATION" && assignment.designationId === employee.designationId)
-    );
-    if (!applies) continue;
-
-    for (const rule of policy.rules) {
-      const allocation = Number(rule.allocation);
-      await prisma.employeeLeaveBalance.upsert({
-        where: {
-          employeeId_leaveTypeId_year: {
-            employeeId: employee.id,
-            leaveTypeId: rule.leaveTypeId,
-            year,
-          },
-        },
-        create: {
-          employeeId: employee.id,
-          leaveTypeId: rule.leaveTypeId,
-          year,
-          allocated: allocation,
-          remaining: allocation,
-        },
-        update: {},
-      });
-    }
-  }
 };
 
 export const listEmployees = async (req: Request, res: Response): Promise<void> => {
@@ -370,7 +331,7 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
 
     let leaveBalancesInitialized = true;
     try {
-      await initializeLeaveBalances(employee);
+      await initializeEmployeeLeaveBalances(employee);
     } catch (error) {
       leaveBalancesInitialized = false;
       console.error("Employee created but leave balance initialization failed:", error);

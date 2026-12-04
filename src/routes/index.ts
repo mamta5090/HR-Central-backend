@@ -14,6 +14,8 @@ import uploadRoutes from "./upload.routes.js";
 import leaveCalendarPdfRoutes from "./leaveCalendarPdf.routes.js";
 import attendanceRoutes from "./attendance.routes.js";
 import payrollRoutes from "./payroll.routes.js";
+import recruitmentRoutes from "./recruitment.routes.js";
+import onboardingRoutes from "./onboarding.routes.js";
 
 const route = Router();
 
@@ -32,5 +34,7 @@ route.use("/upload", uploadRoutes);
 route.use("/leave-calendar-pdf", leaveCalendarPdfRoutes);
 route.use("/attendance", attendanceRoutes);
 route.use("/payroll", payrollRoutes);
+route.use("/recruitment", recruitmentRoutes);
+route.use("/onboarding", onboardingRoutes);
 
 export default route;

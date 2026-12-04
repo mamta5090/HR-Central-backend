@@ -51,18 +51,28 @@ model User {
   resetPasswordToken   String?
   resetPasswordExpires DateTime?
 
-  leaveBalances           EmployeeLeaveBalance[]
-  leaveRequests           LeaveRequest[]
-  leaveApprovalActions    LeaveApprovalHistory[]  @relation("LeaveHistoryActor")
-  attendanceRecords       Attendance[]
-  policyAssignments       LeavePolicyAssignment[]
-  leaveCalendarPdfs       LeaveCalendarPdf[]
-  salaryStructuresCreated SalaryStructure[]       @relation("SalaryStructureCreator")
-  salaryRevisionsCreated  EmployeeSalary[]        @relation("SalaryRevisionCreator")
-  salaryRevisions         EmployeeSalary[]        @relation("SalaryRevisionEmployee")
-  payrollRecords          PayrollRecord[]         @relation("PayrollEmployee")
-  payrollHistoryActions   PayrollHistory[]        @relation("PayrollHistoryActor")
-  payrollSettingsUpdated  PayrollSettings[]       @relation("PayrollSettingsUpdater")
+  leaveBalances             EmployeeLeaveBalance[]
+  leaveRequests             LeaveRequest[]
+  leaveApprovalActions      LeaveApprovalHistory[]  @relation("LeaveHistoryActor")
+  attendanceRecords         Attendance[]
+  policyAssignments         LeavePolicyAssignment[]
+  leaveCalendarPdfs         LeaveCalendarPdf[]
+  salaryStructuresCreated   SalaryStructure[]       @relation("SalaryStructureCreator")
+  salaryRevisionsCreated    EmployeeSalary[]        @relation("SalaryRevisionCreator")
+  salaryRevisions           EmployeeSalary[]        @relation("SalaryRevisionEmployee")
+  payrollRecords            PayrollRecord[]         @relation("PayrollEmployee")
+  payrollHistoryActions     PayrollHistory[]        @relation("PayrollHistoryActor")
+  payrollSettingsUpdated    PayrollSettings[]       @relation("PayrollSettingsUpdater")
+  recruitmentJobsCreated    JobPosting[]            @relation("RecruitmentJobCreator")
+  recruitmentActions        ApplicationHistory[]    @relation("RecruitmentHistoryActor")
+  interviewsAssigned        Interview[]             @relation("InterviewInterviewer")
+  interviewsCreated         Interview[]             @relation("InterviewCreator")
+  recruitmentHires          JobApplication[]        @relation("ConvertedEmployee")
+  onboarding                EmployeeOnboarding?     @relation("OnboardingEmployee")
+  onboardingCreated         EmployeeOnboarding[]    @relation("OnboardingCreator")
+  onboardingTasksAssigned   OnboardingTask[]        @relation("OnboardingTaskAssignee")
+  onboardingTasksCreated    OnboardingTask[]        @relation("OnboardingTaskCreator")
+  reviewedEmployeeDocuments EmployeeDocument[]      @relation("EmployeeDocumentReviewer")
 }
 
 model Department {
@@ -77,6 +87,7 @@ model Department {
   head         User?         @relation("DepartmentHead", fields: [headId], references: [id], onDelete: SetNull)
 
   leavePolicyAssignments LeavePolicyAssignment[]
+  jobPostings            JobPosting[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -96,6 +107,7 @@ model Designation {
   users User[]
 
   leavePolicyAssignments LeavePolicyAssignment[]
+  jobPostings            JobPosting[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -372,18 +384,95 @@ model LeaveCalendarPdf {
 }
 
 model EmployeeDocument {
-  id         String   @id @default(cuid())
-  employeeId String
-  name       String
-  url        String
-  key        String
-  mimeType   String
-  size       Int
-  createdAt  DateTime @default(now())
+  id               String                 @id @default(cuid())
+  employeeId       String
+  name             String
+  url              String
+  key              String
+  mimeType         String
+  size             Int
+  reviewStatus     EmployeeDocumentStatus @default(APPROVED)
+  reviewRemarks    String?                @db.Text
+  reviewedAt       DateTime?
+  reviewedById     String?
+  onboardingTaskId String?
+  createdAt        DateTime               @default(now())
 
-  employee User @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee       User            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  reviewedBy     User?           @relation("EmployeeDocumentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  onboardingTask OnboardingTask? @relation(fields: [onboardingTaskId], references: [id], onDelete: SetNull)
 
   @@index([employeeId])
+  @@index([reviewStatus, createdAt])
+  @@index([onboardingTaskId])
+}
+
+enum OnboardingStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum OnboardingTaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum OnboardingTaskTeam {
+  HR
+  IT
+  EMPLOYEE
+}
+
+enum EmployeeDocumentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model EmployeeOnboarding {
+  id          String           @id @default(cuid())
+  employeeId  String           @unique
+  createdById String?
+  joiningDate DateTime         @db.Date
+  deadline    DateTime         @db.Date
+  status      OnboardingStatus @default(IN_PROGRESS)
+  completedAt DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  employee  User             @relation("OnboardingEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+  createdBy User?            @relation("OnboardingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  tasks     OnboardingTask[]
+
+  @@index([status, deadline])
+  @@index([createdAt])
+}
+
+model OnboardingTask {
+  id                String               @id @default(cuid())
+  onboardingId      String
+  title             String
+  description       String?              @db.Text
+  team              OnboardingTaskTeam
+  status            OnboardingTaskStatus @default(PENDING)
+  requiresDocument  Boolean              @default(false)
+  assignedToId      String?
+  dueAt             DateTime?            @db.Date
+  completedAt       DateTime?
+  overdueNotifiedAt DateTime?
+  createdById       String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  onboarding EmployeeOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+  assignedTo User?              @relation("OnboardingTaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy  User?              @relation("OnboardingTaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  documents  EmployeeDocument[]
+
+  @@index([onboardingId, status])
+  @@index([assignedToId, status, dueAt])
+  @@index([status, dueAt, overdueNotifiedAt])
 }
 
 enum PayrollStatus {
@@ -526,4 +615,136 @@ model PayrollHistory {
 
   @@index([payrollRecordId, createdAt])
   @@index([actorId])
+}
+
+enum JobStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum JobType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERN
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SHORTLISTED
+  INTERVIEW_SCHEDULED
+  SELECTED
+  REJECTED
+  HIRED
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+model JobPosting {
+  id            String    @id @default(cuid())
+  title         String
+  description   String    @db.Text
+  location      String
+  jobType       JobType
+  salaryMin     Decimal?  @db.Decimal(12, 2)
+  salaryMax     Decimal?  @db.Decimal(12, 2)
+  status        JobStatus @default(DRAFT)
+  deadline      DateTime? @db.Date
+  publishedAt   DateTime?
+  departmentId  String
+  designationId String
+  createdById   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  department   Department       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  designation  Designation      @relation(fields: [designationId], references: [id], onDelete: Restrict)
+  createdBy    User             @relation("RecruitmentJobCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  applications JobApplication[]
+
+  @@index([status, deadline])
+  @@index([departmentId, designationId])
+}
+
+model Candidate {
+  id              String   @id @default(cuid())
+  name            String
+  email           String   @unique
+  phone           String?
+  experienceYears Decimal  @default(0) @db.Decimal(5, 2)
+  skills          String[] @default([])
+  resumeKey       String?
+  resumeName      String?
+  resumeMimeType  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  applications JobApplication[]
+
+  @@index([name])
+}
+
+model JobApplication {
+  id                  String            @id @default(cuid())
+  jobId               String
+  candidateId         String
+  status              ApplicationStatus @default(APPLIED)
+  appliedAt           DateTime          @default(now())
+  accessTokenHash     String?           @unique
+  convertedEmployeeId String?           @unique
+  convertedAt         DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  job               JobPosting           @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  candidate         Candidate            @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  convertedEmployee User?                @relation("ConvertedEmployee", fields: [convertedEmployeeId], references: [id], onDelete: SetNull)
+  history           ApplicationHistory[]
+  interviews        Interview[]
+
+  @@unique([jobId, candidateId])
+  @@index([status, appliedAt])
+  @@index([candidateId, appliedAt])
+  @@index([jobId, status])
+}
+
+model ApplicationHistory {
+  id            String             @id @default(cuid())
+  applicationId String
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  note          String?            @db.Text
+  actorId       String?
+  createdAt     DateTime           @default(now())
+
+  application JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actor       User?          @relation("RecruitmentHistoryActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+  @@index([actorId])
+}
+
+model Interview {
+  id            String          @id @default(cuid())
+  applicationId String
+  interviewerId String
+  createdById   String?
+  scheduledAt   DateTime
+  status        InterviewStatus @default(SCHEDULED)
+  feedback      String?         @db.Text
+  rating        Int?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  application JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  interviewer User           @relation("InterviewInterviewer", fields: [interviewerId], references: [id], onDelete: Restrict)
+  createdBy   User?          @relation("InterviewCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([interviewerId, scheduledAt, status])
+  @@index([applicationId, scheduledAt])
 }

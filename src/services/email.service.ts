@@ -551,3 +551,30 @@ HRM Team
     `,
   });
 };
+
+export const sendOnboardingEmail = async ({
+  to,
+  subject,
+  message,
+}: {
+  to: string | string[];
+  subject: string;
+  message: string;
+}): Promise<void> => {
+  const recipients = [...new Set((Array.isArray(to) ? to : [to]).filter((email) =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  ))];
+  if (!recipients.length) return;
+
+  const fromEmail = process.env.SENDGRID_FROM_EMAIL;
+  if (!fromEmail) throw new Error("SENDGRID_FROM_EMAIL is not configured");
+  configureSendGrid();
+
+  const fromName = process.env.SENDGRID_FROM_NAME || "HRM System";
+  await sgMail.send({
+    to: recipients,
+    from: { email: fromEmail, name: fromName },
+    subject,
+    text: message,
+  });
+};
