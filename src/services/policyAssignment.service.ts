@@ -1,8 +1,10 @@
+import type { Prisma } from "../generated/prisma/client.js";
+import { PolicyAssignmentType, Role } from "../generated/prisma/enums.js";
 import prisma from "../config/prisma.js";
 
 type AssignPolicyInput = {
   policyId: string;
-  type: string;
+  type: PolicyAssignmentType;
   employeeId?: string;
   departmentId?: string;
   designationId?: string;
@@ -16,8 +18,20 @@ export const assignPolicy = async (data: AssignPolicyInput) => {
   if (!policy) {
     throw new Error("Leave policy not found");
   }
+  if (!policy.isActive) {
+    throw new Error("Cannot assign an inactive leave policy");
+  }
 
   if (data.type === "EMPLOYEE" && data.employeeId) {
+    const employee = await prisma.user.findFirst({
+      where: {
+        id: data.employeeId,
+        status: true,
+        role: { in: [Role.EMPLOYEE, Role.MANAGER] },
+      },
+      select: { id: true },
+    });
+    if (!employee) throw new Error("Active employee or manager not found");
     const existing = await prisma.leavePolicyAssignment.findFirst({
       where: {
         policyId: data.policyId,
@@ -31,6 +45,11 @@ export const assignPolicy = async (data: AssignPolicyInput) => {
   }
 
   if (data.type === "DEPARTMENT" && data.departmentId) {
+    const department = await prisma.department.findFirst({
+      where: { id: data.departmentId, status: true },
+      select: { id: true },
+    });
+    if (!department) throw new Error("Active department not found");
     const existing = await prisma.leavePolicyAssignment.findFirst({
       where: {
         policyId: data.policyId,
@@ -44,6 +63,11 @@ export const assignPolicy = async (data: AssignPolicyInput) => {
   }
 
   if (data.type === "DESIGNATION" && data.designationId) {
+    const designation = await prisma.designation.findFirst({
+      where: { id: data.designationId, status: true },
+      select: { id: true },
+    });
+    if (!designation) throw new Error("Active designation not found");
     const existing = await prisma.leavePolicyAssignment.findFirst({
       where: {
         policyId: data.policyId,
@@ -71,7 +95,7 @@ export const assignPolicy = async (data: AssignPolicyInput) => {
   return prisma.leavePolicyAssignment.create({
     data: {
       policyId: data.policyId,
-      type: data.type as any,
+      type: data.type,
       employeeId: data.employeeId,
       departmentId: data.departmentId,
       designationId: data.designationId,
@@ -110,12 +134,15 @@ export const removeAssignment = async (assignmentId: string) => {
 };
 
 export const getEmployeesForAssignment = async (
-  type: string,
+  type: PolicyAssignmentType,
   employeeId?: string,
   departmentId?: string,
   designationId?: string
 ) => {
-  const where: any = { status: true };
+  const where: Prisma.UserWhereInput = {
+    status: true,
+    role: { in: [Role.EMPLOYEE, Role.MANAGER] },
+  };
 
   if (type === "EMPLOYEE" && employeeId) {
     where.id = employeeId;
@@ -133,6 +160,8 @@ export const getEmployeesForAssignment = async (
       email: true,
       departmentId: true,
       designationId: true,
+      department: { select: { id: true, name: true } },
+      designation: { select: { id: true, name: true } },
     },
   });
 };

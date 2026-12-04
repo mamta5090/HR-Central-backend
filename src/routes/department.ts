@@ -8,14 +8,17 @@ import {
   deleteDepartment,
   getDepartmentEmployees,
 } from "../controllers/department.controller.js";
+import { authenticate, authorize } from "../middleware/auth.js";
 
 const router = Router();
 
-router.post("/", createDepartment);
+router.use(authenticate);
+
 router.get("/", getDepartments);
 router.get("/get-department/:id", getDepartmentById);
-router.get("/:id/employees", getDepartmentEmployees);
-router.put("/:id", updateDepartment);
-router.delete("/:id", deleteDepartment);
+router.get("/:id/employees", authorize("ADMIN", "HR"), getDepartmentEmployees);
+router.post("/", authorize("ADMIN", "HR"), createDepartment);
+router.put("/:id", authorize("ADMIN", "HR"), updateDepartment);
+router.delete("/:id", authorize("ADMIN", "HR"), deleteDepartment);
 
 export default router;

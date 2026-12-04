@@ -40,7 +40,7 @@ router.use(authenticate);
 
 router.post(
   "/upload",
-  authorize("EMPLOYEE", "ADMIN"),
+  authorize("EMPLOYEE", "MANAGER", "ADMIN", "HR"),
   upload.single("file"),
   uploadDocumentController
 );

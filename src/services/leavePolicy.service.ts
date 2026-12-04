@@ -1,3 +1,4 @@
+import { AccrualType } from "../generated/prisma/enums.js";
 import prisma from "../config/prisma.js";
 
 type CreatePolicyInput = {
@@ -9,7 +10,7 @@ type CreatePolicyInput = {
 type CreateRuleInput = {
   leaveTypeId: string;
   allocation: number;
-  accrualType?: string;
+  accrualType?: AccrualType;
   carryForward?: boolean;
   maxCarryForward?: number;
   encashmentAllowed?: boolean;
@@ -17,8 +18,11 @@ type CreateRuleInput = {
 };
 
 export const createLeavePolicy = async (data: CreatePolicyInput) => {
+  if (!data.name.trim() || !Number.isInteger(data.year) || data.year < 2000 || data.year > 9999) {
+    throw new Error("A policy name and valid year are required");
+  }
   const existing = await prisma.leavePolicy.findUnique({
-    where: { name_year: { name: data.name, year: data.year } },
+    where: { name_year: { name: data.name.trim(), year: data.year } },
   });
 
   if (existing) {
@@ -27,7 +31,7 @@ export const createLeavePolicy = async (data: CreatePolicyInput) => {
 
   return prisma.leavePolicy.create({
     data: {
-      name: data.name,
+      name: data.name.trim(),
       description: data.description,
       year: data.year,
     },
@@ -40,7 +44,13 @@ export const getLeavePolicies = async () => {
       rules: {
         include: { leaveType: true },
       },
-      assignments: true,
+      assignments: {
+        include: {
+          employee: { select: { id: true, name: true, email: true } },
+          department: { select: { id: true, name: true } },
+          designation: { select: { id: true, name: true } },
+        },
+      },
       _count: {
         select: { rules: true, assignments: true },
       },
@@ -77,9 +87,16 @@ export const updateLeavePolicy = async (
     throw new Error("Leave policy not found");
   }
 
-  if (data.name && data.year) {
+  const name = data.name?.trim() || policy.name;
+  const year = data.year ?? policy.year;
+
+  if (!name || !Number.isInteger(year) || year < 2000 || year > 9999) {
+    throw new Error("A policy name and valid year are required");
+  }
+
+  if (name !== policy.name || year !== policy.year) {
     const duplicate = await prisma.leavePolicy.findUnique({
-      where: { name_year: { name: data.name, year: data.year } },
+      where: { name_year: { name, year } },
     });
     if (duplicate && duplicate.id !== id) {
       throw new Error("Leave policy with this name already exists for this year");
@@ -89,14 +106,23 @@ export const updateLeavePolicy = async (
   return prisma.leavePolicy.update({
     where: { id },
     data: {
-      name: data.name,
+      name,
       description: data.description,
-      year: data.year,
+      year,
     },
   });
 };
 
 export const addPolicyRule = async (policyId: string, data: CreateRuleInput) => {
+  if (!Number.isFinite(data.allocation) || data.allocation < 0) {
+    throw new Error("Allocation must be a non-negative number");
+  }
+  if (
+    data.maxCarryForward !== undefined &&
+    (!Number.isFinite(data.maxCarryForward) || data.maxCarryForward < 0)
+  ) {
+    throw new Error("Maximum carry-forward must be a non-negative number");
+  }
   const policy = await prisma.leavePolicy.findUnique({ where: { id: policyId } });
 
   if (!policy) {
@@ -117,7 +143,7 @@ export const addPolicyRule = async (policyId: string, data: CreateRuleInput) => 
       policyId,
       leaveTypeId: data.leaveTypeId,
       allocation: data.allocation,
-      accrualType: (data.accrualType as any) ?? "YEARLY",
+      accrualType: data.accrualType ?? AccrualType.YEARLY,
       carryForward: data.carryForward ?? false,
       maxCarryForward: data.maxCarryForward,
       encashmentAllowed: data.encashmentAllowed ?? false,
@@ -125,7 +151,7 @@ export const addPolicyRule = async (policyId: string, data: CreateRuleInput) => 
     },
     update: {
       allocation: data.allocation,
-      accrualType: data.accrualType as any,
+      accrualType: data.accrualType,
       carryForward: data.carryForward,
       maxCarryForward: data.maxCarryForward,
       encashmentAllowed: data.encashmentAllowed,

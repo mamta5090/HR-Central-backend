@@ -1,10 +1,11 @@
+import { LeaveCategory } from "../generated/prisma/enums.js";
 import prisma from "../config/prisma.js";
 
 type CreateLeaveTypeInput = {
   name: string;
   code: string;
   description?: string;
-  category?: string;
+  category?: LeaveCategory;
   isPaid?: boolean;
   allowHalfDay?: boolean;
   requiresApproval?: boolean;
@@ -13,8 +14,13 @@ type CreateLeaveTypeInput = {
 };
 
 export const createLeaveType = async (data: CreateLeaveTypeInput) => {
+  const name = data.name.trim();
+  const code = data.code.trim().toUpperCase();
+  if (!name || !/^[A-Z0-9_-]+$/.test(code)) {
+    throw new Error("A leave type name and valid code are required");
+  }
   const existing = await prisma.leaveType.findUnique({
-    where: { code: data.code.toUpperCase() },
+    where: { code },
   });
 
   if (existing) {
@@ -23,10 +29,10 @@ export const createLeaveType = async (data: CreateLeaveTypeInput) => {
 
   return prisma.leaveType.create({
     data: {
-      name: data.name,
-      code: data.code.toUpperCase(),
+      name,
+      code,
       description: data.description,
-      category: (data.category as any) ?? "OTHER",
+      category: data.category ?? LeaveCategory.OTHER,
       isPaid: data.isPaid ?? true,
       allowHalfDay: data.allowHalfDay ?? true,
       requiresApproval: data.requiresApproval ?? true,
@@ -47,9 +53,12 @@ export const getLeaveTypes = async () => {
   });
 };
 
-export const getActiveLeaveTypes = async () => {
+export const getActiveLeaveTypes = async (applicableOnly = false) => {
   return prisma.leaveType.findMany({
-    where: { isActive: true },
+    where: {
+      isActive: true,
+      ...(applicableOnly ? { canEmployeeApply: true } : {}),
+    },
     orderBy: { name: "asc" },
   });
 };
@@ -72,6 +81,15 @@ export const updateLeaveType = async (
   id: string,
   data: Partial<CreateLeaveTypeInput>
 ) => {
+  if (data.name !== undefined && !data.name.trim()) {
+    throw new Error("Leave type name is required");
+  }
+  if (
+    data.code !== undefined &&
+    !/^[A-Z0-9_-]+$/.test(data.code.trim().toUpperCase())
+  ) {
+    throw new Error("Leave type code is invalid");
+  }
   const leaveType = await prisma.leaveType.findUnique({ where: { id } });
 
   if (!leaveType) {
@@ -90,10 +108,10 @@ export const updateLeaveType = async (
   return prisma.leaveType.update({
     where: { id },
     data: {
-      name: data.name,
+      name: data.name?.trim(),
       code: data.code ? data.code.toUpperCase() : undefined,
       description: data.description,
-      category: data.category as any,
+      category: data.category,
       isPaid: data.isPaid,
       allowHalfDay: data.allowHalfDay,
       requiresApproval: data.requiresApproval,

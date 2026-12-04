@@ -14,12 +14,12 @@ const router = Router();
 
 router.use(authenticate);
 
-router.post("/types", authorize("ADMIN"), createLeaveTypeController);
-router.get("/types", authorize("ADMIN"), getLeaveTypesController);
-router.get("/types/active", authorize("ADMIN", "EMPLOYEE"), getActiveLeaveTypesController);
-router.get("/types/:id", authorize("ADMIN"), getLeaveTypeController);
-router.put("/types/:id", authorize("ADMIN"), updateLeaveTypeController);
-router.patch("/types/:id/deactivate", authorize("ADMIN"), deactivateLeaveTypeController);
-router.patch("/types/:id/activate", authorize("ADMIN"), activateLeaveTypeController);
+router.post("/types", authorize("ADMIN", "HR"), createLeaveTypeController);
+router.get("/types", authorize("ADMIN", "HR"), getLeaveTypesController);
+router.get("/types/active", authorize("ADMIN", "HR", "MANAGER", "EMPLOYEE"), getActiveLeaveTypesController);
+router.get("/types/:id", authorize("ADMIN", "HR"), getLeaveTypeController);
+router.put("/types/:id", authorize("ADMIN", "HR"), updateLeaveTypeController);
+router.patch("/types/:id/deactivate", authorize("ADMIN", "HR"), deactivateLeaveTypeController);
+router.patch("/types/:id/activate", authorize("ADMIN", "HR"), activateLeaveTypeController);
 
 export default router;

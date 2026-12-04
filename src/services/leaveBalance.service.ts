@@ -17,72 +17,91 @@ export const initializeBalances = async (policyId: string) => {
 
   for (const assignment of policy.assignments) {
     if (assignment.type === "EMPLOYEE" && assignment.employeeId) {
-      employeeIds.add(assignment.employeeId);
+      const employee = await prisma.user.findFirst({
+        where: {
+          id: assignment.employeeId,
+          status: true,
+          role: { in: ["EMPLOYEE", "MANAGER"] },
+        },
+        select: { id: true },
+      });
+      if (employee) employeeIds.add(employee.id);
     } else if (assignment.type === "DEPARTMENT" && assignment.departmentId) {
       const deptEmployees = await prisma.user.findMany({
-        where: { departmentId: assignment.departmentId, status: true },
+        where: {
+          departmentId: assignment.departmentId,
+          status: true,
+          role: { in: ["EMPLOYEE", "MANAGER"] },
+        },
         select: { id: true },
       });
       deptEmployees.forEach((e) => employeeIds.add(e.id));
     } else if (assignment.type === "DESIGNATION" && assignment.designationId) {
       const desigEmployees = await prisma.user.findMany({
-        where: { designationId: assignment.designationId, status: true },
+        where: {
+          designationId: assignment.designationId,
+          status: true,
+          role: { in: ["EMPLOYEE", "MANAGER"] },
+        },
         select: { id: true },
       });
       desigEmployees.forEach((e) => employeeIds.add(e.id));
     } else if (assignment.type === "ALL_EMPLOYEES") {
       const allEmployees = await prisma.user.findMany({
-        where: { status: true, role: "EMPLOYEE" },
+        where: {
+          status: true,
+          role: { in: ["EMPLOYEE", "MANAGER"] },
+        },
         select: { id: true },
       });
       allEmployees.forEach((e) => employeeIds.add(e.id));
     }
   }
 
-  const created: any[] = [];
-
-  for (const employeeId of employeeIds) {
-    for (const rule of policy.rules) {
-      const allocation = Number(rule.allocation);
-
-      const existing = await prisma.employeeLeaveBalance.findUnique({
-        where: {
-          employeeId_leaveTypeId_year: {
-            employeeId,
-            leaveTypeId: rule.leaveTypeId,
-            year: policy.year,
-          },
-        },
-      });
-
-      if (existing) {
-        const updated = await prisma.employeeLeaveBalance.update({
-          where: { id: existing.id },
-          data: {
-            allocated: allocation,
-            remaining: allocation - Number(existing.used) - Number(existing.pending),
+  const balances = await prisma.$transaction(async (tx) => {
+    const initialized = [];
+    for (const employeeId of employeeIds) {
+      for (const rule of policy.rules) {
+        const allocation = Number(rule.allocation);
+        const existing = await tx.employeeLeaveBalance.findUnique({
+          where: {
+            employeeId_leaveTypeId_year: {
+              employeeId,
+              leaveTypeId: rule.leaveTypeId,
+              year: policy.year,
+            },
           },
         });
-        created.push(updated);
-      } else {
-        const balance = await prisma.employeeLeaveBalance.create({
-          data: {
+        const used = Number(existing?.used ?? 0);
+        const pending = Number(existing?.pending ?? 0);
+        const remaining = Math.max(0, allocation - used - pending);
+        const balance = await tx.employeeLeaveBalance.upsert({
+          where: {
+            employeeId_leaveTypeId_year: {
+              employeeId,
+              leaveTypeId: rule.leaveTypeId,
+              year: policy.year,
+            },
+          },
+          create: {
             employeeId,
             leaveTypeId: rule.leaveTypeId,
             year: policy.year,
             allocated: allocation,
             remaining: allocation,
           },
+          update: { allocated: allocation, remaining },
         });
-        created.push(balance);
+        initialized.push(balance);
       }
     }
-  }
+    return initialized;
+  });
 
   return {
     policyId,
     employeesProcessed: employeeIds.size,
-    balancesCreated: created.length,
+    balancesCreated: balances.length,
   };
 };
 

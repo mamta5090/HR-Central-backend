@@ -10,7 +10,7 @@ import {
 const router = Router();
 
 router.use(authenticate);
-router.use(authorize("ADMIN"));
+router.use(authorize("ADMIN", "HR"));
 
 router.post("/assignments", assignPolicyController);
 router.get("/assignments/employees", getEmployeesForAssignmentController);

@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { PolicyAssignmentType } from "../generated/prisma/enums.js";
 import {
   assignPolicy,
   getPolicyAssignments,
@@ -10,27 +11,45 @@ export const assignPolicyController = async (req: Request, res: Response): Promi
   try {
     const { policyId, type, employeeId, departmentId, designationId } = req.body;
 
-    if (!policyId || !type) {
-      res.status(400).json({ success: false, message: "policyId and type are required" });
+    if (
+      typeof policyId !== "string" ||
+      typeof type !== "string" ||
+      !Object.values(PolicyAssignmentType).includes(type as PolicyAssignmentType)
+    ) {
+      res.status(400).json({ success: false, message: "policyId and a valid assignment type are required" });
       return;
     }
 
-    if (type === "EMPLOYEE" && !employeeId) {
+    if (type === PolicyAssignmentType.EMPLOYEE && typeof employeeId !== "string") {
       res.status(400).json({ success: false, message: "employeeId is required for EMPLOYEE assignment type" });
       return;
     }
 
-    if (type === "DEPARTMENT" && !departmentId) {
+    if (type === PolicyAssignmentType.DEPARTMENT && typeof departmentId !== "string") {
       res.status(400).json({ success: false, message: "departmentId is required for DEPARTMENT assignment type" });
       return;
     }
 
-    if (type === "DESIGNATION" && !designationId) {
+    if (type === PolicyAssignmentType.DESIGNATION && typeof designationId !== "string") {
       res.status(400).json({ success: false, message: "designationId is required for DESIGNATION assignment type" });
       return;
     }
+    if (
+      [employeeId, departmentId, designationId].some(
+        (value) => value !== undefined && typeof value !== "string"
+      )
+    ) {
+      res.status(400).json({ success: false, message: "Assignment identifiers must be strings" });
+      return;
+    }
 
-    const assignment = await assignPolicy({ policyId, type, employeeId, departmentId, designationId });
+    const assignment = await assignPolicy({
+      policyId,
+      type: type as PolicyAssignmentType,
+      employeeId,
+      departmentId,
+      designationId,
+    });
     res.status(201).json({ success: true, message: "Policy assigned successfully", data: assignment });
   } catch (error: any) {
     console.error("ASSIGN POLICY ERROR:", error);
@@ -67,12 +86,17 @@ export const getEmployeesForAssignmentController = async (req: Request, res: Res
     const departmentId = req.query.departmentId as string;
     const designationId = req.query.designationId as string;
 
-    if (!type) {
+    if (!Object.values(PolicyAssignmentType).includes(type as PolicyAssignmentType)) {
       res.status(400).json({ success: false, message: "type query parameter is required" });
       return;
     }
 
-    const employees = await getEmployeesForAssignment(type, employeeId, departmentId, designationId);
+    const employees = await getEmployeesForAssignment(
+      type as PolicyAssignmentType,
+      employeeId,
+      departmentId,
+      designationId
+    );
     res.json({ success: true, data: employees });
   } catch (error) {
     console.error("GET EMPLOYEES FOR ASSIGNMENT ERROR:", error);
