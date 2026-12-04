@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { LeaveCategory } from "../generated/prisma/enums.js";
 import {
   createLeaveType,
   getLeaveTypes,
@@ -13,8 +14,17 @@ export const createLeaveTypeController = async (req: Request, res: Response): Pr
   try {
     const { name, code, description, category, isPaid, allowHalfDay, requiresApproval, requiresDocument, canEmployeeApply } = req.body;
 
-    if (!name || !code) {
+    if (typeof name !== "string" || typeof code !== "string") {
       res.status(400).json({ success: false, message: "name and code are required" });
+      return;
+    }
+    if (category !== undefined && !Object.values(LeaveCategory).includes(category)) {
+      res.status(400).json({ success: false, message: "Invalid leave category" });
+      return;
+    }
+    if ([isPaid, allowHalfDay, requiresApproval, requiresDocument, canEmployeeApply]
+      .some((value) => value !== undefined && typeof value !== "boolean")) {
+      res.status(400).json({ success: false, message: "Leave type options must be boolean values" });
       return;
     }
 
@@ -39,9 +49,10 @@ export const getLeaveTypesController = async (_req: Request, res: Response): Pro
   }
 };
 
-export const getActiveLeaveTypesController = async (_req: Request, res: Response): Promise<void> => {
+export const getActiveLeaveTypesController = async (req: Request, res: Response): Promise<void> => {
   try {
-    const data = await getActiveLeaveTypes();
+    const applicableOnly = req.user?.role === "EMPLOYEE" || req.user?.role === "MANAGER";
+    const data = await getActiveLeaveTypes(applicableOnly);
     res.json({ success: true, data });
   } catch (error) {
     console.error("GET ACTIVE LEAVE TYPES ERROR:", error);
@@ -68,6 +79,16 @@ export const getLeaveTypeController = async (req: Request, res: Response): Promi
 
 export const updateLeaveTypeController = async (req: Request, res: Response): Promise<void> => {
   try {
+    const { category, isPaid, allowHalfDay, requiresApproval, requiresDocument, canEmployeeApply } = req.body ?? {};
+    if (category !== undefined && !Object.values(LeaveCategory).includes(category)) {
+      res.status(400).json({ success: false, message: "Invalid leave category" });
+      return;
+    }
+    if ([isPaid, allowHalfDay, requiresApproval, requiresDocument, canEmployeeApply]
+      .some((value) => value !== undefined && typeof value !== "boolean")) {
+      res.status(400).json({ success: false, message: "Leave type options must be boolean values" });
+      return;
+    }
     const id = req.params.id as string;
     const data = await updateLeaveType(id, req.body);
     res.json({ success: true, message: "Leave type updated successfully", data });

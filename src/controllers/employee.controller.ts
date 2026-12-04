@@ -5,6 +5,7 @@ import path from "path";
 import prisma from "../config/prisma.js";
 import { deleteFileFromS3, uploadFileToS3 } from "../services/s3.service.js";
 import { sendEmployeeLoginIdEmail } from "../services/email.service.js";
+import { initializeEmployeeLeaveBalances } from "../services/employeeOnboarding.service.js";
 import { generateEmployeeLoginId } from "../utils/generateLoginId.js";
 
 const employeeSelect = {
@@ -33,6 +34,7 @@ const employeeSelect = {
   designation: { select: { id: true, name: true } },
   manager: { select: { id: true, name: true, loginId: true } },
   documents: {
+    where: { onboardingTaskId: null },
     select: {
       id: true,
       name: true,
@@ -69,6 +71,16 @@ const validDate = (value: unknown): Date | null | undefined => {
   return Number.isNaN(date.getTime()) ? undefined : date;
 };
 
+const isLoginIdUniqueConflict = (error: unknown): boolean => {
+  if (typeof error !== "object" || error === null) return false;
+  const candidate = error as { code?: unknown; meta?: { target?: unknown } };
+  const target = candidate.meta?.target;
+  return candidate.code === "P2002" &&
+    (target === "loginId" ||
+      (typeof target === "string" && target.includes("loginId")) ||
+      (Array.isArray(target) && target.includes("loginId")));
+};
+
 const employeeWhere = (req: Request): Prisma.UserWhereInput => {
   if (isManagement(req)) {
     return { role: { in: [Role.EMPLOYEE, Role.MANAGER] } };
@@ -86,53 +98,15 @@ const canViewEmployee = async (req: Request, employeeId: string): Promise<boolea
   if (isManagement(req)) return true;
   if (req.user?.role === "MANAGER") {
     const report = await prisma.user.findFirst({
-    where: { id: employeeId, managerId: req.user.id, role: Role.EMPLOYEE },
+      where: {
+        id: employeeId,
+        OR: [{ id: req.user.id }, { managerId: req.user.id, role: Role.EMPLOYEE }],
+      },
       select: { id: true },
     });
     return Boolean(report);
   }
   return req.user?.id === employeeId;
-};
-
-const initializeLeaveBalances = async (
-  employee: { id: string; departmentId: string | null; designationId: string | null }
-): Promise<void> => {
-  const year = new Date().getFullYear();
-  const policies = await prisma.leavePolicy.findMany({
-    where: { isActive: true, year },
-    include: { rules: true, assignments: true },
-  });
-
-  for (const policy of policies) {
-    const applies = policy.assignments.some((assignment) =>
-      assignment.type === "ALL_EMPLOYEES" ||
-      (assignment.type === "EMPLOYEE" && assignment.employeeId === employee.id) ||
-      (assignment.type === "DEPARTMENT" && assignment.departmentId === employee.departmentId) ||
-      (assignment.type === "DESIGNATION" && assignment.designationId === employee.designationId)
-    );
-    if (!applies) continue;
-
-    for (const rule of policy.rules) {
-      const allocation = Number(rule.allocation);
-      await prisma.employeeLeaveBalance.upsert({
-        where: {
-          employeeId_leaveTypeId_year: {
-            employeeId: employee.id,
-            leaveTypeId: rule.leaveTypeId,
-            year,
-          },
-        },
-        create: {
-          employeeId: employee.id,
-          leaveTypeId: rule.leaveTypeId,
-          year,
-          allocated: allocation,
-          remaining: allocation,
-        },
-        update: {},
-      });
-    }
-  }
 };
 
 export const listEmployees = async (req: Request, res: Response): Promise<void> => {
@@ -278,20 +252,24 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
       res.status(409).json({ success: false, message: "Email already exists" });
       return;
     }
-    if (departmentId && !(await prisma.department.findUnique({ where: { id: String(departmentId) }, select: { id: true } }))) {
-      res.status(400).json({ success: false, message: "Department not found" });
+    if (departmentId && !(await prisma.department.findFirst({
+      where: { id: String(departmentId), status: true },
+      select: { id: true },
+    }))) {
+      res.status(400).json({ success: false, message: "Active department not found" });
       return;
     }
     if (designationId) {
       const designation = await prisma.designation.findUnique({
         where: { id: String(designationId) },
-        select: { id: true, departmentId: true },
+        select: { id: true, departmentId: true, status: true },
       });
-      if (!designation) {
-        res.status(400).json({ success: false, message: "Designation not found" });
+      if (!designation || !designation.status) {
+        res.status(400).json({ success: false, message: "Active designation not found" });
         return;
       }
-      if (departmentId && designation.departmentId && designation.departmentId !== String(departmentId)) {
+      const selectedDepartmentId = departmentId ? String(departmentId) : null;
+      if (designation.departmentId && designation.departmentId !== selectedDepartmentId) {
         res.status(400).json({ success: false, message: "Designation does not belong to the selected department" });
         return;
       }
@@ -307,27 +285,37 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
       }
     }
 
-    const employee = await prisma.user.create({
-      data: {
-        name: name.trim(),
-        email: normalizedEmail,
-        loginId: await generateEmployeeLoginId(),
-        password: "",
-        role: role as typeof Role.EMPLOYEE | typeof Role.MANAGER,
-        phone: typeof phone === "string" ? phone.trim() || null : null,
-        departmentId: departmentId ? String(departmentId) : null,
-        designationId: designationId ? String(designationId) : null,
-        joiningDate: parsedJoiningDate || null,
-        location: typeof location === "string" ? location.trim() || null : null,
-        employmentType,
-        employmentStatus: employmentStatus as EmploymentStatus,
-        managerId: managerId ? String(managerId) : null,
-        passwordSet: false,
-        profileCompleted: false,
-        status: true,
-      },
-      select: employeeSelect,
-    });
+    let employee: Prisma.UserGetPayload<{ select: typeof employeeSelect }> | undefined;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        employee = await prisma.user.create({
+          data: {
+            name: name.trim(),
+            email: normalizedEmail,
+            loginId: await generateEmployeeLoginId(),
+            password: "",
+            role: role as typeof Role.EMPLOYEE | typeof Role.MANAGER,
+            phone: typeof phone === "string" ? phone.trim() || null : null,
+            departmentId: departmentId ? String(departmentId) : null,
+            designationId: designationId ? String(designationId) : null,
+            joiningDate: parsedJoiningDate || null,
+            location: typeof location === "string" ? location.trim() || null : null,
+            employmentType,
+            employmentStatus: employmentStatus as EmploymentStatus,
+            managerId: managerId ? String(managerId) : null,
+            passwordSet: false,
+            profileCompleted: false,
+            status: true,
+          },
+          select: employeeSelect,
+        });
+        break;
+      } catch (error) {
+        if (!isLoginIdUniqueConflict(error) || attempt === 4) throw error;
+      }
+    }
+
+    if (!employee) throw new Error("Could not generate a unique employee ID");
 
     let emailSent = true;
     try {
@@ -343,7 +331,7 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
 
     let leaveBalancesInitialized = true;
     try {
-      await initializeLeaveBalances(employee);
+      await initializeEmployeeLeaveBalances(employee);
     } catch (error) {
       leaveBalancesInitialized = false;
       console.error("Employee created but leave balance initialization failed:", error);
@@ -450,7 +438,7 @@ export const updateEmployee = async (req: Request, res: Response): Promise<void>
     const employeeId = routeParam(req.params.id);
     const current = await prisma.user.findFirst({
       where: { id: employeeId, role: { in: [Role.EMPLOYEE, Role.MANAGER] } },
-      select: { id: true, role: true },
+      select: { id: true, role: true, departmentId: true, designationId: true },
     });
     if (!current) {
       res.status(404).json({ success: false, message: "Employee not found" });
@@ -466,24 +454,60 @@ export const updateEmployee = async (req: Request, res: Response): Promise<void>
         return;
       }
     }
-    if (data.departmentId && !(await prisma.department.findUnique({ where: { id: String(data.departmentId) }, select: { id: true } }))) {
-      res.status(400).json({ success: false, message: "Department not found" });
+    const effectiveDepartmentId = data.departmentId === undefined
+      ? current.departmentId
+      : data.departmentId === null ? null : String(data.departmentId);
+    const effectiveDesignationId = data.designationId === undefined
+      ? current.designationId
+      : data.designationId === null ? null : String(data.designationId);
+
+    if (
+      data.departmentId !== undefined &&
+      effectiveDepartmentId !== current.departmentId &&
+      effectiveDepartmentId &&
+      !(await prisma.department.findFirst({
+        where: { id: effectiveDepartmentId, status: true },
+        select: { id: true },
+      }))
+    ) {
+      res.status(400).json({ success: false, message: "Active department not found" });
       return;
     }
-    if (data.designationId) {
+    if (effectiveDesignationId) {
       const designation = await prisma.designation.findUnique({
-        where: { id: String(data.designationId) },
-        select: { id: true, departmentId: true },
+        where: { id: effectiveDesignationId },
+        select: { id: true, departmentId: true, status: true },
       });
       if (!designation) {
         res.status(400).json({ success: false, message: "Designation not found" });
         return;
       }
-      const selectedDepartmentId = data.departmentId === undefined
-        ? (await prisma.user.findUnique({ where: { id: current.id }, select: { departmentId: true } }))?.departmentId
-        : data.departmentId;
-      if (selectedDepartmentId && designation.departmentId && designation.departmentId !== String(selectedDepartmentId)) {
+      const designationChanged = effectiveDesignationId !== current.designationId;
+      if (designationChanged && !designation.status) {
+        res.status(400).json({ success: false, message: "Active designation not found" });
+        return;
+      }
+      if (designation.departmentId && designation.departmentId !== effectiveDepartmentId) {
         res.status(400).json({ success: false, message: "Designation does not belong to the selected department" });
+        return;
+      }
+      if (designationChanged && designation.departmentId && !(await prisma.department.findFirst({
+        where: { id: designation.departmentId, status: true },
+        select: { id: true },
+      }))) {
+        res.status(400).json({ success: false, message: "Designation belongs to an inactive department" });
+        return;
+      }
+      if (
+        data.departmentId !== undefined &&
+        effectiveDepartmentId !== current.departmentId &&
+        designation.departmentId &&
+        !(await prisma.department.findFirst({
+          where: { id: designation.departmentId, status: true },
+          select: { id: true },
+        }))
+      ) {
+        res.status(400).json({ success: false, message: "Designation belongs to an inactive department" });
         return;
       }
     }
@@ -578,7 +602,10 @@ export const uploadEmployeeProfilePicture = async (req: Request, res: Response):
   }
   try {
     const employeeId = routeParam(req.params.id);
-    if (!(await canViewEmployee(req, employeeId)) || (!isManagement(req) && req.user?.role === "MANAGER")) {
+    if (
+      !(await canViewEmployee(req, employeeId)) ||
+      (!isManagement(req) && req.user?.id !== employeeId)
+    ) {
       res.status(403).json({ success: false, message: "You cannot update this employee profile" });
       return;
     }
@@ -618,7 +645,10 @@ export const uploadEmployeeDocument = async (req: Request, res: Response): Promi
   }
   try {
     const employeeId = routeParam(req.params.id);
-    if (!(await canViewEmployee(req, employeeId)) || (!isManagement(req) && req.user?.role === "MANAGER")) {
+    if (
+      !(await canViewEmployee(req, employeeId)) ||
+      (!isManagement(req) && req.user?.id !== employeeId)
+    ) {
       res.status(403).json({ success: false, message: "You cannot update this employee's documents" });
       return;
     }
@@ -658,7 +688,10 @@ export const deleteEmployeeDocument = async (req: Request, res: Response): Promi
       res.status(404).json({ success: false, message: "Employee document not found" });
       return;
     }
-    if (!(await canViewEmployee(req, document.employeeId)) || (!isManagement(req) && req.user?.role === "MANAGER")) {
+    if (
+      !(await canViewEmployee(req, document.employeeId)) ||
+      (!isManagement(req) && req.user?.id !== document.employeeId)
+    ) {
       res.status(403).json({ success: false, message: "You cannot delete this employee document" });
       return;
     }

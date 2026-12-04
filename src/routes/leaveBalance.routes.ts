@@ -10,8 +10,8 @@ const router = Router();
 
 router.use(authenticate);
 
-router.post("/balances/initialize/:policyId", authorize("ADMIN"), initializeBalancesController);
-router.get("/balances/my", authorize("EMPLOYEE", "ADMIN"), getMyBalancesController);
-router.get("/balances", authorize("ADMIN"), getAllBalancesController);
+router.post("/balances/initialize/:policyId", authorize("ADMIN", "HR"), initializeBalancesController);
+router.get("/balances/my", authorize("EMPLOYEE", "MANAGER", "ADMIN", "HR"), getMyBalancesController);
+router.get("/balances", authorize("ADMIN", "HR"), getAllBalancesController);
 
 export default router;

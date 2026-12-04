@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { AccrualType } from "../generated/prisma/enums.js";
 import {
   createLeavePolicy,
   getLeavePolicies,
@@ -72,6 +73,21 @@ export const addPolicyRuleController = async (req: Request, res: Response): Prom
 
     if (!leaveTypeId || allocation === undefined) {
       res.status(400).json({ success: false, message: "leaveTypeId and allocation are required" });
+      return;
+    }
+    if (
+      accrualType !== undefined &&
+      !Object.values(AccrualType).includes(accrualType)
+    ) {
+      res.status(400).json({ success: false, message: "Invalid accrual type" });
+      return;
+    }
+    if (
+      [carryForward, encashmentAllowed, allowNegativeBalance].some(
+        (value) => value !== undefined && typeof value !== "boolean"
+      )
+    ) {
+      res.status(400).json({ success: false, message: "Policy rule options must be boolean values" });
       return;
     }
 

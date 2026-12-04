@@ -1,261 +1,279 @@
+import type { Request, Response } from "express";
 import prisma from "../config/prisma.js";
 
-export const createDesignation = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
-  try {
-    const { name, description, departmentId } = req.body;
+const isManagement = (req: Request) =>
+  req.user?.role === "ADMIN" || req.user?.role === "HR";
 
-    if (!name) {
-      res.status(400).json({
-        success: false,
-        message: "Designation name is required",
-      });
-      return;
-    }
-
-    const existingDesignation =
-      await prisma.designation.findFirst({
-        where: {
-          name: name.trim(),
-        },
-      });
-
-    if (existingDesignation) {
-      res.status(409).json({
-        success: false,
-        message: "Designation already exists",
-      });
-      return;
-    }
-
-    const designation =
-      await prisma.designation.create({
-        data: {
-          name: name.trim(),
-          description: description || null,
-          departmentId: departmentId || null,
-        },
-      });
-
-    res.status(201).json({
-      success: true,
-      message: "Designation created successfully",
-      designation,
-    });
- } catch (error) {
-  console.error("Create designation error:", error);
-
-  res.status(500).json({
-    success: false,
-    message: "Failed to create designation",
-    error: error instanceof Error ? error.message : error,
-  });
-}
+const getStatusFilter = (req: Request): boolean | undefined => {
+  const status = String(req.query.status || "").toUpperCase();
+  if (!isManagement(req)) return true;
+  if (status === "ACTIVE") return true;
+  if (status === "INACTIVE") return false;
+  return undefined;
 };
 
-export const getDesignations = async (
-  _req: Request,
+const isValidStatusFilter = (req: Request) => {
+  const status = String(req.query.status || "").toUpperCase();
+  return !status || status === "ACTIVE" || status === "INACTIVE";
+};
+
+const errorCode = (error: unknown): string | undefined => {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return undefined;
+  }
+  return typeof error.code === "string" ? error.code : undefined;
+};
+
+const parseDesignationInput = (
+  req: Request,
   res: Response
-): Promise<void> => {
+): { name?: string; description?: string | null; departmentId?: string | null; status?: boolean } | null => {
+  const body = req.body as Record<string, unknown>;
+  const data: {
+    name?: string;
+    description?: string | null;
+    departmentId?: string | null;
+    status?: boolean;
+  } = {};
+
+  if (body.name !== undefined) {
+    if (typeof body.name !== "string" || body.name.trim().length < 2 || body.name.trim().length > 100) {
+      res.status(400).json({ success: false, message: "Designation name must be between 2 and 100 characters" });
+      return null;
+    }
+    data.name = body.name.trim();
+  }
+  if (body.description !== undefined) {
+    if (body.description !== null && typeof body.description !== "string") {
+      res.status(400).json({ success: false, message: "Description must be text" });
+      return null;
+    }
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    if (description.length > 500) {
+      res.status(400).json({ success: false, message: "Description cannot exceed 500 characters" });
+      return null;
+    }
+    data.description = description || null;
+  }
+  if (body.departmentId !== undefined) {
+    if (body.departmentId !== null && typeof body.departmentId !== "string") {
+      res.status(400).json({ success: false, message: "Invalid department" });
+      return null;
+    }
+    data.departmentId = typeof body.departmentId === "string" && body.departmentId
+      ? body.departmentId
+      : null;
+  }
+  if (body.status !== undefined) {
+    if (typeof body.status === "boolean") {
+      data.status = body.status;
+    } else if (body.status === "ACTIVE" || body.status === "INACTIVE") {
+      data.status = body.status === "ACTIVE";
+    } else {
+      res.status(400).json({ success: false, message: "Status must be ACTIVE or INACTIVE" });
+      return null;
+    }
+  }
+  return data;
+};
+
+const validateDepartment = async (departmentId: string | null | undefined) => {
+  if (!departmentId) return true;
+  const department = await prisma.department.findFirst({
+    where: { id: departmentId, status: true },
+    select: { id: true },
+  });
+  return Boolean(department);
+};
+
+export const createDesignation = async (req: Request, res: Response): Promise<void> => {
+  const data = parseDesignationInput(req, res);
+  if (!data) return;
+  if (!data.name) {
+    res.status(400).json({ success: false, message: "Designation name is required" });
+    return;
+  }
   try {
-    const designations = await prisma.designation.findMany({
-      orderBy: {
-        createdAt: "desc",
+    if (!(await validateDepartment(data.departmentId))) {
+      res.status(400).json({ success: false, message: "Select an active department" });
+      return;
+    }
+    const duplicate = await prisma.designation.findFirst({
+      where: {
+        name: { equals: data.name, mode: "insensitive" },
+        departmentId: data.departmentId ?? null,
+      },
+      select: { id: true },
+    });
+    if (duplicate) {
+      res.status(409).json({ success: false, message: "A designation with this name already exists in this department" });
+      return;
+    }
+    const designation = await prisma.designation.create({
+      data: {
+        name: data.name,
+        description: data.description ?? null,
+        departmentId: data.departmentId ?? null,
+        status: data.status ?? true,
       },
       include: {
-        department: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
+        department: { select: { id: true, name: true } },
+        _count: { select: { users: true } },
       },
     });
-
-    res.status(200).json({
-      success: true,
-      designations,
-    });
+    res.status(201).json({ success: true, message: "Designation created successfully", designation });
   } catch (error) {
-    console.error("Get designations error:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch designations",
-    });
+    console.error("Create designation failed:", error);
+    if (errorCode(error) === "P2002") {
+      res.status(409).json({ success: false, message: "A designation with this name already exists in this department" });
+      return;
+    }
+    res.status(500).json({ success: false, message: "Failed to create designation" });
   }
 };
 
-export const updateDesignation = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+export const getDesignations = async (req: Request, res: Response): Promise<void> => {
+  if (!isValidStatusFilter(req)) {
+    res.status(400).json({ success: false, message: "Status must be ACTIVE or INACTIVE" });
+    return;
+  }
+  const search = String(req.query.search || "").trim();
+  const departmentId = String(req.query.departmentId || "").trim();
+  const status = getStatusFilter(req);
+
   try {
-    const id = req.params.id as string;
+    const designations = await prisma.designation.findMany({
+      where: {
+        ...(status === undefined ? {} : { status }),
+        ...(departmentId ? { departmentId } : {}),
+        AND: [
+          ...(search
+            ? [{
+                OR: [
+                  { name: { contains: search, mode: "insensitive" as const } },
+                  { description: { contains: search, mode: "insensitive" as const } },
+                ],
+              }]
+            : []),
+          ...(!isManagement(req)
+            ? [{
+                OR: [
+                  { departmentId: null },
+                  { department: { is: { status: true } } },
+                ],
+              }]
+            : []),
+        ],
+      },
+      include: {
+        department: { select: { id: true, name: true, status: true } },
+        _count: { select: { users: true } },
+      },
+      orderBy: [{ name: "asc" }, { createdAt: "desc" }],
+    });
+    res.json({ success: true, designations });
+  } catch (error) {
+    console.error("List designations failed:", error);
+    res.status(500).json({ success: false, message: "Failed to load designations" });
+  }
+};
 
-    const {
-      name,
-      description,
-      departmentId,
-    } = req.body;
-
-    // Validate name
-    if (!name || !name.trim()) {
-      res.status(400).json({
-        success: false,
-        message: "Designation name is required",
-      });
+export const getDesignationById = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const designation = await prisma.designation.findUnique({
+      where: { id: String(req.params.id) },
+      include: {
+        department: { select: { id: true, name: true, status: true } },
+        _count: { select: { users: true } },
+      },
+    });
+    if (!designation || (!isManagement(req) && !designation.status)) {
+      res.status(404).json({ success: false, message: "Designation not found" });
       return;
     }
+    res.json({ success: true, designation });
+  } catch (error) {
+    console.error("Get designation failed:", error);
+    res.status(500).json({ success: false, message: "Failed to load designation" });
+  }
+};
 
-    // Check designation exists
-    const existingDesignation =
-      await prisma.designation.findUnique({
+export const updateDesignation = async (req: Request, res: Response): Promise<void> => {
+  const data = parseDesignationInput(req, res);
+  if (!data) return;
+  if (!Object.keys(data).length) {
+    res.status(400).json({ success: false, message: "Provide at least one designation field to update" });
+    return;
+  }
+  try {
+    const id = String(req.params.id);
+    const existing = await prisma.designation.findUnique({
+      where: { id },
+      select: { id: true, departmentId: true },
+    });
+    if (!existing) {
+      res.status(404).json({ success: false, message: "Designation not found" });
+      return;
+    }
+    const departmentChanged = data.departmentId !== undefined &&
+      data.departmentId !== existing.departmentId;
+    const activating = data.status === true;
+    if (
+      (departmentChanged || activating) &&
+      !(await validateDepartment(
+        data.departmentId === undefined ? existing.departmentId : data.departmentId
+      ))
+    ) {
+      res.status(400).json({ success: false, message: "Select an active department" });
+      return;
+    }
+    if (data.name) {
+      const departmentId = data.departmentId === undefined ? existing.departmentId : data.departmentId;
+      const duplicate = await prisma.designation.findFirst({
         where: {
-          id,
+          id: { not: id },
+          departmentId: departmentId ?? null,
+          name: { equals: data.name, mode: "insensitive" },
         },
+        select: { id: true },
       });
-
-    if (!existingDesignation) {
-      res.status(404).json({
-        success: false,
-        message: "Designation not found",
-      });
-      return;
-    }
-
-    // Check duplicate name
-    const duplicateDesignation =
-      await prisma.designation.findFirst({
-        where: {
-          name: name.trim(),
-
-          // Don't compare the designation with itself
-          NOT: {
-            id,
-          },
-        },
-      });
-
-    if (duplicateDesignation) {
-      res.status(409).json({
-        success: false,
-        message: "Designation already exists",
-      });
-      return;
-    }
-
-    // If departmentId is provided, check department exists
-    if (departmentId) {
-      const department =
-        await prisma.department.findUnique({
-          where: {
-            id: departmentId,
-          },
-        });
-
-      if (!department) {
-        res.status(404).json({
-          success: false,
-          message: "Department not found",
-        });
+      if (duplicate) {
+        res.status(409).json({ success: false, message: "A designation with this name already exists in this department" });
         return;
       }
     }
-
-    // Update designation
-    const designation =
-      await prisma.designation.update({
-        where: {
-          id,
-        },
-        data: {
-          name: name.trim(),
-
-          description:
-            description?.trim() || null,
-
-          departmentId:
-            departmentId || null,
-        },
-      });
-
-    res.status(200).json({
-      success: true,
-      message: "Designation updated successfully",
-      designation,
+    const designation = await prisma.designation.update({
+      where: { id },
+      data,
+      include: {
+        department: { select: { id: true, name: true, status: true } },
+        _count: { select: { users: true } },
+      },
     });
+    res.json({ success: true, message: "Designation updated successfully", designation });
   } catch (error) {
-    console.error(
-      "Update designation error:",
-      error
-    );
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to update designation",
-      error:
-        error instanceof Error
-          ? error.message
-          : error,
-    });
+    console.error("Update designation failed:", error);
+    if (errorCode(error) === "P2002") {
+      res.status(409).json({ success: false, message: "A designation with this name already exists in this department" });
+      return;
+    }
+    res.status(500).json({ success: false, message: "Failed to update designation" });
   }
 };
 
-
-/* =========================================================
-   DELETE DESIGNATION
-========================================================= */
-
-export const deleteDesignation = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+export const deleteDesignation = async (req: Request, res: Response): Promise<void> => {
   try {
-    const id = req.params.id as string;
-
-    // Check designation exists
-    const existingDesignation =
-      await prisma.designation.findUnique({
-        where: {
-          id,
-        },
-      });
-
-    if (!existingDesignation) {
-      res.status(404).json({
-        success: false,
-        message: "Designation not found",
-      });
+    const designation = await prisma.designation.update({
+      where: { id: String(req.params.id) },
+      data: { status: false },
+    });
+    res.json({ success: true, message: "Designation deactivated successfully", designation });
+  } catch (error) {
+    console.error("Deactivate designation failed:", error);
+    if (errorCode(error) === "P2025") {
+      res.status(404).json({ success: false, message: "Designation not found" });
       return;
     }
-
-    // Delete designation
-    await prisma.designation.delete({
-      where: {
-        id,
-      },
-    });
-
-    res.status(200).json({
-      success: true,
-      message: "Designation deleted successfully",
-    });
-  } catch (error) {
-    console.error(
-      "Delete designation error:",
-      error
-    );
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to delete designation",
-      error:
-        error instanceof Error
-          ? error.message
-          : error,
-    });
+    res.status(500).json({ success: false, message: "Failed to deactivate designation" });
   }
 };
