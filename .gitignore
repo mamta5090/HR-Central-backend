@@ -1,4 +1,8 @@
 /src/generated/prisma
-.env
 node_modules
 private-uploads/
+
+.env
+.env.*
+!.env.example
+!.env.s3.example
