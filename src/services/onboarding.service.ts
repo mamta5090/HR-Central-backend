@@ -565,6 +565,8 @@ export const reviewOnboardingDocument = async (
     },
   });
   if (!document || !document.onboardingTask) throw new OnboardingServiceError("Onboarding document not found.", 404);
+  const task = document.onboardingTask;
+  const onboarding = task.onboarding;
 
   const updated = await prisma.$transaction(async (tx) => {
     const saved = await tx.employeeDocument.update({
@@ -585,29 +587,29 @@ export const reviewOnboardingDocument = async (
     });
     if (status === EmployeeDocumentStatus.APPROVED) {
       await tx.onboardingTask.update({
-        where: { id: document.onboardingTaskId! },
+        where: { id: task.id },
         data: { status: OnboardingTaskStatus.COMPLETED, completedAt: new Date() },
       });
     } else {
       const otherApproved = await tx.employeeDocument.count({
         where: {
-          onboardingTaskId: document.onboardingTaskId,
+          onboardingTaskId: task.id,
           id: { not: document.id },
           reviewStatus: EmployeeDocumentStatus.APPROVED,
         },
       });
       if (!otherApproved) {
         await tx.onboardingTask.update({
-          where: { id: document.onboardingTaskId! },
+          where: { id: task.id },
           data: { status: OnboardingTaskStatus.PENDING, completedAt: null },
         });
       }
     }
-    await refreshOnboardingStatus(tx, document.onboardingTask.onboardingId);
+    await refreshOnboardingStatus(tx, onboarding.id);
     return saved;
   });
   await sendEmailSafely({
-    to: document.onboardingTask.onboarding.employee.email,
+    to: onboarding.employee.email,
     subject: status === EmployeeDocumentStatus.APPROVED ? "Onboarding document approved" : "Onboarding document needs changes",
     message: status === EmployeeDocumentStatus.APPROVED
       ? `Your document "${document.name}" was approved.`
