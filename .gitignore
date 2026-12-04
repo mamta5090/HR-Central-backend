@@ -1,5 +1,6 @@
 /src/generated/prisma
 node_modules
+dist/
 private-uploads/
 
 .env
