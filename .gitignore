@@ -7,3 +7,4 @@ private-uploads/
 .env.*
 !.env.example
 !.env.s3.example
+.vercel
