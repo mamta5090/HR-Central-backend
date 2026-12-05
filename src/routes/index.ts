@@ -16,6 +16,7 @@ import attendanceRoutes from "./attendance.routes.js";
 import payrollRoutes from "./payroll.routes.js";
 import recruitmentRoutes from "./recruitment.routes.js";
 import onboardingRoutes from "./onboarding.routes.js";
+import dashboardRoutes from "./dashboard.routes.js";
 
 const route = Router();
 
@@ -36,5 +37,6 @@ route.use("/attendance", attendanceRoutes);
 route.use("/payroll", payrollRoutes);
 route.use("/recruitment", recruitmentRoutes);
 route.use("/onboarding", onboardingRoutes);
+route.use("/dashboard", dashboardRoutes);
 
 export default route;
