@@ -45,10 +45,22 @@ export const uploadLeaveCalendarPdfController = async (
       return;
     }
 
+    const text = typeof req.body?.text === "string" ? req.body.text : "";
+
+    if (!text.trim()) {
+      res.status(400).json({
+        success: false,
+        message:
+          "Could not read the selected PDF. Please refresh the page and try again.",
+      });
+      return;
+    }
+
     const { pdf, holidays } = await uploadLeaveCalendarPdf({
       file: req.file,
       year,
       uploadedById: employeeId,
+      text,
     });
 
     res.status(200).json({

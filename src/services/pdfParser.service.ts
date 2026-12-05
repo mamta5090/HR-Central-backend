@@ -15,8 +15,6 @@
  *   Makar Sankranti / Pongal
  */
 
-import type { Express } from "express";
-
 /* =========================================================
    TYPES
 ========================================================= */
@@ -146,15 +144,18 @@ function extractDateNumbers(line: string): number[] {
    MAIN PARSER
 ========================================================= */
 
-export async function parseHolidayPdf(
-  file: Express.Multer.File
-): Promise<ExtractedHoliday[]> {
-  const { PDFParse } = await import("pdf-parse");
-  const parser = new PDFParse({ verbosity: 0, data: file.buffer });
-  const result = await parser.getText();
-  const text = result.text;
+/**
+ * Parse holiday data from text that was extracted in the browser with PDF.js.
+ *
+ * PDF.js must only run in the browser (it relies on DOM APIs such as
+ * `DOMMatrix`, which do not exist in the Node/serverless runtime). The
+ * frontend therefore sends the extracted text along with the uploaded file,
+ * and this function keeps the existing text-to-holiday business logic.
+ */
+export function parseHolidayText(textInput: string): ExtractedHoliday[] {
+  const text = (textInput || "").replace(/\u0000/g, "").trim();
 
-  if (!text || text.trim().length === 0) {
+  if (text.length === 0) {
     throw new Error("Could not extract text from the PDF. The file may be image-based or empty.");
   }
 

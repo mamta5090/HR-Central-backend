@@ -1,12 +1,13 @@
 import prisma from "../config/prisma.js";
 import { uploadFileToS3, deleteFileFromS3 } from "./s3.service.js";
-import { parseHolidayPdf } from "./pdfParser.service.js";
+import { parseHolidayText } from "./pdfParser.service.js";
 import type { Express } from "express";
 
 type UploadPdfInput = {
   file: Express.Multer.File;
   year: number;
   uploadedById: string;
+  text: string;
 };
 
 /**
@@ -15,10 +16,11 @@ type UploadPdfInput = {
  * Uses a database transaction for consistency.
  */
 export const uploadLeaveCalendarPdf = async (data: UploadPdfInput) => {
-  const { file, year, uploadedById } = data;
+  const { file, year, uploadedById, text } = data;
 
-  // Parse the PDF to extract holiday data
-  const extractedHolidays = await parseHolidayPdf(file);
+  // PDF.js runs in the browser (DOMMatrix is unavailable in Node), so the
+  // client extracts the text and sends it with the upload. Parse the text here.
+  const extractedHolidays = parseHolidayText(text);
 
   // Upload the new PDF to S3 (or local storage)
   const { url, key } = await uploadFileToS3(file, `leave-calendar/${year}`);
